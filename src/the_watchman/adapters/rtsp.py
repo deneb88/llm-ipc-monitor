@@ -39,6 +39,7 @@ class RtspVideoSource:
         self._online = False
         self._failures = 0
         self._frames_read = 0
+        self._closed = False
         os.environ.setdefault(TRANSPORT_OPTION, TCP_TRANSPORT)
         LOG.emit("video", "视频源已创建（强制 TCP 传输）", url_host=_host_of(url))
 
@@ -47,7 +48,7 @@ class RtspVideoSource:
         return self._online
 
     def frames(self) -> Iterator[Frame]:
-        while True:
+        while not self._closed:
             frame = self._read_one()
             if frame is None:
                 self._failures += 1
@@ -76,6 +77,9 @@ class RtspVideoSource:
                 time.sleep(self._interval)
 
     def close(self) -> None:
+        """停止取帧。置位后 frames() 会退出，不再自动重连——
+        否则切换摄像头时旧源会一直抢着连回去，拖慢新源的接管。"""
+        self._closed = True
         self._release()
 
     def _read_one(self) -> Frame | None:

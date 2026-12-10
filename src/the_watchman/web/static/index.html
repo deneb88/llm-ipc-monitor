@@ -361,6 +361,22 @@ connectBoxes();
 
 video.src = '/video.mjpg';
 
+/* 画面流重连：切换摄像头时后端有 2–4 秒空档（旧流关闭 + 新流连接），
+   浏览器会因此放弃原来的 MJPEG 连接，而 <img> 不会自己重连——
+   不主动重建就会一直停在旧画面上，看起来像"没切过去"。 */
+let videoRetryTimer = null;
+function reloadVideo() {
+  if (videoRetryTimer) { clearTimeout(videoRetryTimer); videoRetryTimer = null; }
+  video.src = '/video.mjpg?t=' + Date.now();
+}
+video.addEventListener('error', () => {
+  if (videoRetryTimer) { return; }
+  videoRetryTimer = setTimeout(() => {
+    videoRetryTimer = null;
+    reloadVideo();
+  }, 2000);
+});
+
 async function refreshStatus() {
   try {
     const data = await api('/api/status');
@@ -472,6 +488,7 @@ async function switchCamera() {
     const url = new URL(location.href);
     url.searchParams.set('camera', name);
     history.replaceState(null, '', url);
+    reloadVideo();
     toast('已切换到「' + name + '」', 'ok');
     await loadCameras();
     refreshStatus();
