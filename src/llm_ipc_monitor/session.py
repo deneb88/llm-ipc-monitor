@@ -133,8 +133,8 @@ class MonitorSession:
                 )
             return None
 
-        self._storage.save(event)
-        self._notifier.notify(event)
+        self._storage_save(event)
+        self._notify(event)
         LOG.emit(
             "session",
             f"事件成立并已通知：{event.rule_name} 置信度 {event.confidence:.2f}",
@@ -143,6 +143,21 @@ class MonitorSession:
             confidence=round(event.confidence, 2),
         )
         return event
+
+    def _storage_save(self, event: Event) -> None:
+        """落盘失败不能中断监测——事件丢了是遗憾，监测停了是事故。"""
+        try:
+            self._storage.save(event)
+        except OSError as exc:
+            LOG.emit("session", f"事件落盘失败：{exc}", level="error")
+
+    def _notify(self, event: Event) -> None:
+        """通知失败不能中断监测。"""
+        try:
+            self._notifier.notify(event)
+        except Exception as exc:  # noqa: BLE001
+            LOG.emit("session", f"通知发送失败：{exc}", level="error")
+            self._faults.report(FaultKind.NOTIFY_FAILED, str(exc), event.timestamp)
 
     def _expire(self, now: float) -> None:
         if self._expired:

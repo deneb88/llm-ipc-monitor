@@ -98,11 +98,15 @@ class FrameHub:
         while not self._stop.is_set():
             self._switch.clear()
             source = self._source
-            for frame in source.frames():
-                if self._stop.is_set() or self._switch.is_set():
-                    break
-                self._latest = frame
-                self._distribute(frame)
+            try:
+                for frame in source.frames():
+                    if self._stop.is_set() or self._switch.is_set():
+                        break
+                    self._latest = frame
+                    self._distribute(frame)
+            except Exception as exc:  # noqa: BLE001
+                # 视频源抛异常不能让分泵线程退出——否则画面和监测会永久停摆。
+                LOG.emit("video", f"视频源异常，稍后重试：{exc}", level="error")
             if self._stop.is_set():
                 return
             if not self._switch.is_set():

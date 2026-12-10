@@ -60,13 +60,18 @@ class FaultReporter:
         if kind.value not in self._notify_kinds:
             return False
 
-        self._notifier.notify_alert(
-            Alert(
-                category=AlertCategory.FAULT,
-                title=self._templates.render_fault_title(kind.value),
-                body=message,
+        try:
+            self._notifier.notify_alert(
+                Alert(
+                    category=AlertCategory.FAULT,
+                    title=self._templates.render_fault_title(kind.value),
+                    body=message,
+                )
             )
-        )
+        except Exception as exc:  # noqa: BLE001
+            # 告警发不出去不能让调用方崩掉——尤其摄像头离线时，正好是这个路径。
+            LOG.emit("fault", f"故障告警发送失败：{exc}", level="error")
+            return False
         return True
 
     def clear(self, kind: FaultKind) -> None:

@@ -5,6 +5,7 @@ from __future__ import annotations
 import threading
 
 from llm_ipc_monitor.hub import FrameHub
+from llm_ipc_monitor.logbus import LOG
 from llm_ipc_monitor.session import MonitorSession
 
 __all__ = ["SessionRunner"]
@@ -39,4 +40,8 @@ class SessionRunner:
         for frame in self._hub.subscribe():
             if self._stop.is_set():
                 return
-            self._session.tick(frame)
+            try:
+                self._session.tick(frame)
+            except Exception as exc:  # noqa: BLE001
+                # 单帧处理失败不能让线程退出——否则摄像头恢复后监测再也不会继续。
+                LOG.emit("session", f"处理单帧时出错，已跳过：{exc}", level="error")
