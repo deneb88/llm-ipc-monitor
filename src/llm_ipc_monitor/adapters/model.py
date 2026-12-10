@@ -40,6 +40,19 @@ def _data_uri(frame: Frame) -> str:
     return f"data:{IMAGE_MIME};base64,{encoded}"
 
 
+def normalize_base_url(url: str) -> str:
+    """容忍把完整端点当 base_url 填进来。
+
+    很多人会把 ``…/v4/chat/completions`` 整个粘进来，拼上我们自己的后缀
+    就变成 ``…/chat/completions/chat/completions``。
+    """
+    cleaned = url.strip().rstrip("/")
+    suffix = "/chat/completions"
+    if cleaned.endswith(suffix):
+        cleaned = cleaned[: -len(suffix)].rstrip("/")
+    return cleaned
+
+
 def _parse(content: str) -> ModelReply:
     text = _FENCE.sub("", content).strip()
     try:
@@ -81,7 +94,7 @@ class OpenAICompatModelClient:
         attempts: int = 2,
         client: httpx.Client | None = None,
     ) -> None:
-        self._base_url = base_url.rstrip("/")
+        self._base_url = normalize_base_url(base_url)
         self._api_key = api_key
         self._model = model
         self._reasoning_effort = reasoning_effort

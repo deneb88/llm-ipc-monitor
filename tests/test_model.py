@@ -184,6 +184,44 @@ class Test失败可观测:
             client.judge(frames(1), PROMPT)
 
 
+class Test地址归一化:
+    """很多人会把完整端点当 base_url 填进来，拼上后缀就成了 /chat/completions/chat/completions。"""
+
+    def test_完整端点被剥掉后缀(self) -> None:
+        from llm_ipc_monitor.adapters.model import normalize_base_url
+
+        assert (
+            normalize_base_url("https://api.example.invalid/v4/chat/completions")
+            == "https://api.example.invalid/v4"
+        )
+
+    def test_普通_base_不变(self) -> None:
+        from llm_ipc_monitor.adapters.model import normalize_base_url
+
+        assert normalize_base_url("https://api.example.invalid/v4") == "https://api.example.invalid/v4"
+
+    def test_结尾斜杠被去掉(self) -> None:
+        from llm_ipc_monitor.adapters.model import normalize_base_url
+
+        assert normalize_base_url("https://api.example.invalid/v4///") == "https://api.example.invalid/v4"
+
+    def test_客户端实际拼接正确(self) -> None:
+        captured: list[httpx.Request] = []
+
+        def handle(request: httpx.Request) -> httpx.Response:
+            captured.append(request)
+            return reply('{"matched": true, "confidence": 0.9, "description": "x"}')
+
+        client = OpenAICompatModelClient(
+            base_url="https://api.example.invalid/v4/chat/completions",
+            api_key="k",
+            model="m",
+            client=httpx.Client(transport=httpx.MockTransport(handle), trust_env=False),
+        )
+        client.judge(frames(1), PROMPT)
+        assert captured[0].url.path == "/v4/chat/completions"
+
+
 class Test凭据卫生:
     def test_密钥不出现在_repr(self) -> None:
         client = OpenAICompatModelClient(
