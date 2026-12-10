@@ -1,4 +1,4 @@
-# the-watchman 配置模板
+# llm-ipc-monitor 配置模板
 # 复制为 config.toml 后填写。config.toml 已被 .gitignore 忽略，不要提交。
 
 # ── 通用项：可保持默认 ──────────────────────────────────────────

@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-HTML = Path("src/the_watchman/web/static/index.html")
+HTML = Path("src/llm_ipc_monitor/web/static/index.html")
 
 
 def page() -> str:

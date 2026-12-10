@@ -1731,7 +1731,7 @@ wheels = [
 ]
 
 [[package]]
-name = "the-watchman"
+name = "llm-ipc-monitor"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [

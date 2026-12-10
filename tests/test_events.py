@@ -10,8 +10,8 @@
 
 from __future__ import annotations
 
-from the_watchman.domain import Frame, Verdict
-from the_watchman.events import EventGenerator
+from llm_ipc_monitor.domain import Frame, Verdict
+from llm_ipc_monitor.events import EventGenerator
 
 
 def hit(target: str, timestamp: float, confidence: float = 0.9) -> tuple[Verdict, Frame]:

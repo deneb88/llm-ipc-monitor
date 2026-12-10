@@ -13,13 +13,13 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from the_watchman.adapters import FakeVideoSource
-from the_watchman.config import WatchmanConfig
-from the_watchman.domain import Detection, Frame
-from the_watchman.hub import FrameHub
-from the_watchman.nl import RuleDrafter
-from the_watchman.tasks import Task, TaskState, TaskStore
-from the_watchman.web import Runtime, create_app
+from llm_ipc_monitor.adapters import FakeVideoSource
+from llm_ipc_monitor.config import MonitorConfig
+from llm_ipc_monitor.domain import Detection, Frame
+from llm_ipc_monitor.hub import FrameHub
+from llm_ipc_monitor.nl import RuleDrafter
+from llm_ipc_monitor.tasks import Task, TaskState, TaskStore
+from llm_ipc_monitor.web import Runtime, create_app
 
 
 class ScriptedText:
@@ -39,7 +39,7 @@ def runtime(tmp_path: Path, *, online: bool = True, reply: str | None = None) ->
         else None
     )
     return Runtime(
-        config=WatchmanConfig(),
+        config=MonitorConfig(),
         hub=hub,
         store=TaskStore(tmp_path / "tasks.json"),
         drafter=drafter,
@@ -54,7 +54,7 @@ class Test页面:
     def test_首页可访问(self, tmp_path: Path) -> None:
         response = client(tmp_path).get("/")
         assert response.status_code == 200
-        assert "the-watchman" in response.text
+        assert "llm-ipc-monitor" in response.text
 
 
 class Test状态:
@@ -71,7 +71,7 @@ class Test状态:
         rt.store.upsert(
             Task(
                 id="t1",
-                rule=__import__("the_watchman.rules", fromlist=["Rule"]).Rule(
+                rule=__import__("llm_ipc_monitor.rules", fromlist=["Rule"]).Rule(
                     name="黑猫", kind="object", prompt="p"
                 ),
                 duration_seconds=3600.0,

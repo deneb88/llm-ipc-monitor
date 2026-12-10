@@ -13,7 +13,7 @@ from urllib.parse import parse_qs, urlparse
 import httpx
 import pytest
 
-from the_watchman.adapters.oss import AliyunOssImageHost, OssError
+from llm_ipc_monitor.adapters.oss import AliyunOssImageHost, OssError
 
 KEY_ID = "test-key-id"
 KEY_SECRET = "test-key-secret"
@@ -141,6 +141,6 @@ class Test凭据卫生:
     def test_源码中没有硬编码密钥(self) -> None:
         from pathlib import Path
 
-        source = Path("src/the_watchman/adapters/oss.py").read_text(encoding="utf-8")
+        source = Path("src/llm_ipc_monitor/adapters/oss.py").read_text(encoding="utf-8")
         assert "LTAI" not in source
         assert KEY_SECRET not in source

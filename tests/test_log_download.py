@@ -7,14 +7,14 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from the_watchman.adapters import FakeVideoSource
-from the_watchman.config import WatchmanConfig
-from the_watchman.hub import FrameHub
-from the_watchman.logbus import LOG
-from the_watchman.tasks import TaskStore
-from the_watchman.web import Runtime, create_app
+from llm_ipc_monitor.adapters import FakeVideoSource
+from llm_ipc_monitor.config import MonitorConfig
+from llm_ipc_monitor.hub import FrameHub
+from llm_ipc_monitor.logbus import LOG
+from llm_ipc_monitor.tasks import TaskStore
+from llm_ipc_monitor.web import Runtime, create_app
 
-HTML = Path("src/the_watchman/web/static/index.html")
+HTML = Path("src/llm_ipc_monitor/web/static/index.html")
 
 
 def page() -> str:
@@ -23,7 +23,7 @@ def page() -> str:
 
 def client(tmp_path: Path) -> TestClient:
     runtime = Runtime(
-        config=WatchmanConfig(),
+        config=MonitorConfig(),
         hub=FrameHub(FakeVideoSource([])),
         store=TaskStore(tmp_path / "tasks.json"),
     )
@@ -77,7 +77,7 @@ class Test日志下载:
         response = client(tmp_path).get("/api/logs/download")
         disposition = response.headers["content-disposition"]
         assert "attachment" in disposition
-        assert "watchman-log-" in disposition
+        assert "llm-ipc-monitor-log-" in disposition
         assert disposition.endswith('.txt"')
 
     def test_下载内容包含级别与来源(self, tmp_path: Path) -> None:

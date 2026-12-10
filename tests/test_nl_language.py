@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 
-from the_watchman.nl import RuleDrafter
+from llm_ipc_monitor.nl import RuleDrafter
 
 
 class ScriptedClient:

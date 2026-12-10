@@ -12,13 +12,13 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from the_watchman.adapters import FakeVideoSource
-from the_watchman.cameras import Camera, CameraStore, mask_url
-from the_watchman.config import WatchmanConfig
-from the_watchman.hub import FrameHub, NullVideoSource
-from the_watchman.rules import Rule
-from the_watchman.tasks import Task, TaskState, TaskStore
-from the_watchman.web import Runtime, create_app
+from llm_ipc_monitor.adapters import FakeVideoSource
+from llm_ipc_monitor.cameras import Camera, CameraStore, mask_url
+from llm_ipc_monitor.config import MonitorConfig
+from llm_ipc_monitor.hub import FrameHub, NullVideoSource
+from llm_ipc_monitor.rules import Rule
+from llm_ipc_monitor.tasks import Task, TaskState, TaskStore
+from llm_ipc_monitor.web import Runtime, create_app
 
 URL_A = "rtsp://admin:secret-a@192.168.1.10:554/Streaming/Channels/102"
 URL_B = "rtsp://admin:secret-b@192.168.1.11:554/Streaming/Channels/102"
@@ -94,7 +94,7 @@ def runtime_with_cameras(tmp_path: Path) -> Runtime:
     cameras = CameraStore(tmp_path / "cameras.toml")
     cameras.add_many([Camera(name="客厅", url=URL_A), Camera(name="门口", url=URL_B)])
     return Runtime(
-        config=WatchmanConfig(),
+        config=MonitorConfig(),
         hub=FrameHub(NullVideoSource()),
         store=TaskStore(tmp_path / "tasks.json"),
         cameras=cameras,
@@ -193,7 +193,7 @@ class Test切换:
 class Test无清单时:
     def test_未启用清单时列表为空(self, tmp_path: Path) -> None:
         runtime = Runtime(
-            config=WatchmanConfig(),
+            config=MonitorConfig(),
             hub=FrameHub(NullVideoSource()),
             store=TaskStore(tmp_path / "tasks.json"),
         )
@@ -201,7 +201,7 @@ class Test无清单时:
 
     def test_未启用清单时新增返回503(self, tmp_path: Path) -> None:
         runtime = Runtime(
-            config=WatchmanConfig(),
+            config=MonitorConfig(),
             hub=FrameHub(NullVideoSource()),
             store=TaskStore(tmp_path / "tasks.json"),
         )

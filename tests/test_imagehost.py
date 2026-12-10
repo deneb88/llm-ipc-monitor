@@ -16,14 +16,14 @@ from urllib.parse import parse_qs
 import httpx
 from PIL import Image
 
-from the_watchman.adapters import FakeNotifier
-from the_watchman.adapters.imagehost import (
+from llm_ipc_monitor.adapters import FakeNotifier
+from llm_ipc_monitor.adapters.imagehost import (
     HttpPutImageHost,
     ImageHostError,
     ImageNotifier,
 )
-from the_watchman.crop import crop_to_box
-from the_watchman.domain import Event, Frame
+from llm_ipc_monitor.crop import crop_to_box
+from llm_ipc_monitor.domain import Event, Frame
 
 
 def jpeg(width: int, height: int, color: tuple[int, int, int] = (10, 20, 30)) -> bytes:
@@ -192,10 +192,10 @@ class Test图床适配器:
 
 class Test无特定图床:
     def test_源码中没有硬编码图床地址(self) -> None:
-        source = Path("src/the_watchman/adapters/imagehost.py").read_text(encoding="utf-8")
+        source = Path("src/llm_ipc_monitor/adapters/imagehost.py").read_text(encoding="utf-8")
         assert re.search(r"https?://(?!host\.example|upload\.example|cdn\.example)", source) is None
 
     def test_默认配置中没有图床地址(self) -> None:
-        from the_watchman.config import WatchmanConfig
+        from llm_ipc_monitor.config import MonitorConfig
 
-        assert WatchmanConfig().image_host_url is None
+        assert MonitorConfig().image_host_url is None

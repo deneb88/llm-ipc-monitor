@@ -15,8 +15,8 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from the_watchman.adapters.detector import DetectorUnavailable, YoloWorldDetector
-from the_watchman.domain import Frame
+from llm_ipc_monitor.adapters.detector import DetectorUnavailable, YoloWorldDetector
+from llm_ipc_monitor.domain import Frame
 
 
 def jpeg(width: int = 640, height: int = 360) -> bytes:
@@ -118,7 +118,7 @@ class Test目标跟踪:
 class Test本地执行:
     def test_适配器不发起任何网络请求(self) -> None:
         source = __import__("pathlib").Path(
-            "src/the_watchman/adapters/detector.py"
+            "src/llm_ipc_monitor/adapters/detector.py"
         ).read_text(encoding="utf-8")
         assert "httpx" not in source
         assert "requests" not in source

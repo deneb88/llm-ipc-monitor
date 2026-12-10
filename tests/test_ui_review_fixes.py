@@ -23,13 +23,13 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from the_watchman.adapters import FakeVideoSource
-from the_watchman.config import WatchmanConfig
-from the_watchman.hub import FrameHub
-from the_watchman.tasks import TaskStore
-from the_watchman.web import Runtime, create_app
+from llm_ipc_monitor.adapters import FakeVideoSource
+from llm_ipc_monitor.config import MonitorConfig
+from llm_ipc_monitor.hub import FrameHub
+from llm_ipc_monitor.tasks import TaskStore
+from llm_ipc_monitor.web import Runtime, create_app
 
-HTML = Path("src/the_watchman/web/static/index.html")
+HTML = Path("src/llm_ipc_monitor/web/static/index.html")
 
 
 def page() -> str:
@@ -38,7 +38,7 @@ def page() -> str:
 
 def client(tmp_path: Path) -> TestClient:
     runtime = Runtime(
-        config=WatchmanConfig(),
+        config=MonitorConfig(),
         hub=FrameHub(FakeVideoSource([])),
         store=TaskStore(tmp_path / "tasks.json"),
     )
@@ -174,7 +174,7 @@ class Test页面仍可访问:
     def test_首页正常返回(self, tmp_path: Path) -> None:
         response = client(tmp_path).get("/")
         assert response.status_code == 200
-        assert "the-watchman" in response.text
+        assert "llm-ipc-monitor" in response.text
 
 
 @pytest.mark.parametrize(

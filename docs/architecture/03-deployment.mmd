@@ -4,7 +4,7 @@ flowchart LR
   end
 
   subgraph HOST["Windows 主机 · 防火墙已放行内网网段"]
-    svc["the-watchman 服务<br/>uvicorn :8000"]
+    svc["llm-ipc-monitor 服务<br/>uvicorn :8000"]
     det["YOLO-World 检测<br/>CPU · 约 82ms/帧"]
     disk[("本地磁盘<br/>tasks.json · cameras.toml · data/events")]
   end

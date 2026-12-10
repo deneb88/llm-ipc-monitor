@@ -15,14 +15,14 @@ from typing import Any
 
 import pytest
 
-from the_watchman.adapters import FakeVideoSource
-from the_watchman.adapters.rtsp import RtspVideoSource
-from the_watchman.config import WatchmanConfig
-from the_watchman.domain import Frame
-from the_watchman.hub import FrameHub, NullVideoSource
-from the_watchman.web import Runtime
+from llm_ipc_monitor.adapters import FakeVideoSource
+from llm_ipc_monitor.adapters.rtsp import RtspVideoSource
+from llm_ipc_monitor.config import MonitorConfig
+from llm_ipc_monitor.domain import Frame
+from llm_ipc_monitor.hub import FrameHub, NullVideoSource
+from llm_ipc_monitor.web import Runtime
 
-HTML = Path("src/the_watchman/web/static/index.html")
+HTML = Path("src/llm_ipc_monitor/web/static/index.html")
 
 
 def page() -> str:
@@ -120,14 +120,14 @@ class Test切换接管:
 
 class Test运行时切换:
     def test_select_camera_替换视频源(self, tmp_path: Path) -> None:
-        from the_watchman.cameras import Camera, CameraStore
+        from llm_ipc_monitor.cameras import Camera, CameraStore
 
         cameras = CameraStore(tmp_path / "cameras.toml")
         cameras.add_many([Camera(name="A", url="rtsp://a"), Camera(name="B", url="rtsp://b")])
         runtime = Runtime(
-            config=WatchmanConfig(),
+            config=MonitorConfig(),
             hub=FrameHub(NullVideoSource()),
-            store=__import__("the_watchman.tasks", fromlist=["TaskStore"]).TaskStore(
+            store=__import__("llm_ipc_monitor.tasks", fromlist=["TaskStore"]).TaskStore(
                 tmp_path / "tasks.json"
             ),
             cameras=cameras,
@@ -148,7 +148,7 @@ class Test排空读法:
     def test_取帧次数远多于产出帧数(self, monkeypatch: pytest.MonkeyPatch) -> None:
         import cv2 as real_cv2
 
-        from the_watchman.domain import Frame
+        from llm_ipc_monitor.domain import Frame
 
         class FakeCapture:
             def __init__(self, *args: object) -> None:

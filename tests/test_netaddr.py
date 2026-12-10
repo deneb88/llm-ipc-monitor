@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import pytest
 
-from the_watchman.netaddr import classify_endpoint
+from llm_ipc_monitor.netaddr import classify_endpoint
 
 
 class Test地址分类:
@@ -59,39 +59,39 @@ class Test地址分类:
 
 class Test不拦截:
     def test_外网地址不被拒绝(self) -> None:
-        from the_watchman.config import WatchmanConfig
+        from llm_ipc_monitor.config import MonitorConfig
 
-        config = WatchmanConfig(model_base_url="https://api.example.invalid/v1")
+        config = MonitorConfig(model_base_url="https://api.example.invalid/v1")
         assert config.model_base_url == "https://api.example.invalid/v1"
 
     def test_外网地址仍可被要求使用(self) -> None:
-        from the_watchman.config import WatchmanConfig
+        from llm_ipc_monitor.config import MonitorConfig
 
-        config = WatchmanConfig(model_base_url="https://api.example.invalid/v1")
+        config = MonitorConfig(model_base_url="https://api.example.invalid/v1")
         assert config.require("model_base_url") == "https://api.example.invalid/v1"
 
 
 class Test密钥不回显:
     def test_密钥在配置_repr_中被遮蔽(self) -> None:
-        from the_watchman.config import WatchmanConfig
+        from llm_ipc_monitor.config import MonitorConfig
 
-        config = WatchmanConfig(model_api_key="super-secret")
+        config = MonitorConfig(model_api_key="super-secret")
         assert "super-secret" not in repr(config)
 
     def test_密钥在序列化中被遮蔽(self) -> None:
-        from the_watchman.config import WatchmanConfig
+        from llm_ipc_monitor.config import MonitorConfig
 
-        config = WatchmanConfig(model_api_key="super-secret")
+        config = MonitorConfig(model_api_key="super-secret")
         assert "super-secret" not in config.model_dump_json()
 
 
 class Test裁剪开关:
     def test_默认关闭(self) -> None:
-        from the_watchman.config import WatchmanConfig
+        from llm_ipc_monitor.config import MonitorConfig
 
-        assert WatchmanConfig().crop_before_send is False
+        assert MonitorConfig().crop_before_send is False
 
     def test_可显式开启(self) -> None:
-        from the_watchman.config import WatchmanConfig
+        from llm_ipc_monitor.config import MonitorConfig
 
-        assert WatchmanConfig(crop_before_send=True).crop_before_send is True
+        assert MonitorConfig(crop_before_send=True).crop_before_send is True

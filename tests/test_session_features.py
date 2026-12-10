@@ -11,19 +11,19 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from the_watchman.adapters import (
+from llm_ipc_monitor.adapters import (
     FakeDetector,
     FakeModelClient,
     FakeNotifier,
     FakeStorage,
     FakeVideoSource,
 )
-from the_watchman.adapters.model import ModelError
-from the_watchman.domain import AlertCategory, Detection, Frame, ModelReply
-from the_watchman.rules import Rule
-from the_watchman.session import MonitorSession
-from the_watchman.stats import HitStats
-from the_watchman.tasks import Task, TaskState, TaskStore
+from llm_ipc_monitor.adapters.model import ModelError
+from llm_ipc_monitor.domain import AlertCategory, Detection, Frame, ModelReply
+from llm_ipc_monitor.rules import Rule
+from llm_ipc_monitor.session import MonitorSession
+from llm_ipc_monitor.stats import HitStats
+from llm_ipc_monitor.tasks import Task, TaskState, TaskStore
 
 HOUR = 3600.0
 
@@ -188,7 +188,7 @@ class Test故障分级:
         assert notifier.alerts == []
 
     def test_故障恢复后可再次告警(self) -> None:
-        from the_watchman.faults import FaultKind, FaultReporter
+        from llm_ipc_monitor.faults import FaultKind, FaultReporter
 
         notifier = FakeNotifier()
         reporter = FaultReporter(notifier, repeat_seconds=1800.0)

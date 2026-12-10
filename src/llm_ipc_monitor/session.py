@@ -1,0 +1,154 @@
+"""监测会话：把视频源、判定、事件、通知、存储串成一条链路。"""
+
+from __future__ import annotations
+
+import time
+from collections.abc import Callable, Sequence
+
+from llm_ipc_monitor.adapters import Detector, ModelClient, Notifier, Storage, VideoSource
+from llm_ipc_monitor.adapters.model import ModelError
+from llm_ipc_monitor.domain import Alert, AlertCategory, Detection, Event, Frame
+from llm_ipc_monitor.events import EventGenerator
+from llm_ipc_monitor.faults import FaultKind, FaultReporter
+from llm_ipc_monitor.logbus import LOG
+from llm_ipc_monitor.rules import DwellFilter, Rule, evaluate_object, evaluate_situation
+from llm_ipc_monitor.stats import HitSnapshot, HitStats
+
+__all__ = ["MonitorSession"]
+
+
+class MonitorSession:
+    def __init__(
+        self,
+        *,
+        rule: Rule,
+        video: VideoSource,
+        detector: Detector,
+        model: ModelClient,
+        notifier: Notifier,
+        storage: Storage,
+        duration_seconds: float | None = None,
+        started_at: float = 0.0,
+        reappear_seconds: float = 10.0,
+        box_sink: Callable[[Sequence[Detection]], None] | None = None,
+    ) -> None:
+        self._rule = rule
+        self._video = video
+        self._detector = detector
+        self._model = model
+        self._notifier = notifier
+        self._storage = storage
+        self._duration = duration_seconds
+        self._started_at = started_at
+        self._box_sink = box_sink
+        self._dwell = DwellFilter(rule.dwell_seconds)
+        self._events = EventGenerator(
+            rule.name,
+            cooldown_seconds=rule.cooldown_seconds,
+            reappear_seconds=reappear_seconds,
+        )
+        self._stats = HitStats(started_at)
+        self._faults = FaultReporter(notifier)
+        self._expired = False
+        self._last_miss_log = float("-inf")
+
+    def run(self) -> list[Event]:
+        produced: list[Event] = []
+        for frame in self._video.frames():
+            if self.is_expired(frame.timestamp):
+                self._expire(frame.timestamp)
+                break
+            event = self.tick(frame)
+            if event is not None:
+                produced.append(event)
+        return produced
+
+    def is_expired(self, now: float) -> bool:
+        if self._duration is None:
+            return False
+        return now - self._started_at >= self._duration
+
+    def stats(self, now: float) -> HitSnapshot:
+        return self._stats.snapshot(now)
+
+    def tick(self, frame: Frame) -> Event | None:
+        if self.is_expired(frame.timestamp):
+            self._expire(frame.timestamp)
+            return None
+
+        if not self._video.is_online:
+            self._faults.report(FaultKind.VIDEO_OFFLINE, "摄像头不可达", frame.timestamp)
+            return None
+        self._faults.clear(FaultKind.VIDEO_OFFLINE)
+
+        started = time.perf_counter()
+        try:
+            if self._rule.kind == "object":
+                detections = self._detector.detect(frame, self._rule.prompt)
+                if self._box_sink is not None:
+                    self._box_sink(detections)
+                verdict = evaluate_object(self._rule, detections)
+            else:
+                reply = self._model.judge([frame], self._rule.prompt)
+                verdict = evaluate_situation(self._rule, reply)
+        except ModelError as exc:
+            LOG.emit("session", f"模型调用失败：{exc}", level="error")
+            self._faults.report(FaultKind.MODEL_UNAVAILABLE, str(exc), frame.timestamp)
+            return None
+        self._faults.clear(FaultKind.MODEL_UNAVAILABLE)
+        elapsed_ms = (time.perf_counter() - started) * 1000
+
+        dwelled = self._dwell.apply(verdict, frame.timestamp)
+        if verdict.matched and not dwelled.matched:
+            LOG.emit(
+                "session",
+                f"目标已出现但停留未满 {self._rule.dwell_seconds}s，暂不命中",
+                target=verdict.target_id,
+            )
+        verdict = dwelled
+        if verdict.matched:
+            self._stats.record(frame.timestamp)
+
+        event = self._events.consider(verdict, frame)
+        if event is None:
+            if verdict.matched:
+                LOG.emit(
+                    "session",
+                    "命中但被边沿/冷却规则抑制，不产生事件",
+                    target=verdict.target_id,
+                    confidence=round(verdict.confidence, 2),
+                )
+            elif frame.timestamp - self._last_miss_log >= 1.0:
+                self._last_miss_log = frame.timestamp
+                LOG.emit(
+                    "session",
+                    f"未命中（判定 {elapsed_ms:.0f} ms）",
+                    confidence=round(verdict.confidence, 2),
+                )
+            return None
+
+        self._storage.save(event)
+        self._notifier.notify(event)
+        LOG.emit(
+            "session",
+            f"事件成立并已通知：{event.rule_name} 置信度 {event.confidence:.2f}",
+            level="warn",
+            target=event.target_id,
+            confidence=round(event.confidence, 2),
+        )
+        return event
+
+    def _expire(self, now: float) -> None:
+        if self._expired:
+            return
+        self._expired = True
+        self._notifier.notify_alert(
+            Alert(
+                category=AlertCategory.LIFECYCLE,
+                title=f"监测已停止：{self._rule.name}",
+                body=(
+                    f"监测时长 {self._duration} 秒已用尽，任务已自动停止。"
+                    "需要继续请回 Web 把时长拉长。"
+                ),
+            )
+        )

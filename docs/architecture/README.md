@@ -1,4 +1,4 @@
-# the-watchman 架构视图
+# llm-ipc-monitor 架构视图
 
 - 生成日期：2026-12-10
 - 状态：**当前实现**（不是目标态）
@@ -17,13 +17,13 @@
 
 | 结论 | 证据 | 置信度 |
 |---|---|---|
-| 模块清单与依赖 | `src/the_watchman/**/*.py` 的 import（31 个模块，2935 行） | 高 |
+| 模块清单与依赖 | `src/llm_ipc_monitor/**/*.py` 的 import（31 个模块，2935 行） | 高 |
 | 5 个适配器协议 | `adapters/protocols.py` | 高 |
 | 核心逻辑可脱离外部依赖 | `adapters/fakes.py` + `tests/` 里 462 项测试均不连真实设备 | 高 |
 | 帧分发与源切换 | `hub.py` 的 `subscribe()` / `set_source()` | 高 |
 | 事件语义 | `events.py` 的边沿/冷却/重现三条规则 | 高 |
-| 服务端口与监听 | `serve.py` 的 `WATCHMAN_HOST` / `WATCHMAN_PORT` | 高 |
-| 防火墙放行范围 | `the-watchman 8000 (LAN)`，限定内网网段 | 高 |
+| 服务端口与监听 | `serve.py` 的 `LLM_IPC_MONITOR_HOST` / `LLM_IPC_MONITOR_PORT` | 高 |
+| 防火墙放行范围 | `llm-ipc-monitor 8000 (LAN)`，限定内网网段 | 高 |
 | 模型服务能力 | `/health` 返回 `images: true`、`max_context: 153600` | 高 |
 | GPU 占用 | `nvidia-smi`：V100 16GB，Strata 占 15590 MiB | 高 |
 | 摄像头编码与分辨率 | ISAPI `/Streaming/channels/102` + OpenCV 实测 | 高 |

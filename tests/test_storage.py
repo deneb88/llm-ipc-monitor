@@ -11,8 +11,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from the_watchman.adapters import FileStorage
-from the_watchman.domain import Event, Frame
+from llm_ipc_monitor.adapters import FileStorage
+from llm_ipc_monitor.domain import Event, Frame
 
 DAY = 86400.0
 
@@ -102,8 +102,8 @@ class Test保留期清理:
 
 class Test默认路径:
     def test_默认存储路径来自配置且落在临时目录(self) -> None:
-        from the_watchman.config import WatchmanConfig
+        from llm_ipc_monitor.config import MonitorConfig
 
-        config = WatchmanConfig()
+        config = MonitorConfig()
         assert config.retention_days == 30
-        assert "the-watchman" in str(config.storage_path)
+        assert "llm-ipc-monitor" in str(config.storage_path)

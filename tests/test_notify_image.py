@@ -12,10 +12,10 @@ from pathlib import Path
 
 from PIL import Image
 
-from the_watchman.adapters import FakeNotifier
-from the_watchman.adapters.imagehost import ImageNotifier
-from the_watchman.crop import annotate_boxes
-from the_watchman.domain import Event, Frame
+from llm_ipc_monitor.adapters import FakeNotifier
+from llm_ipc_monitor.adapters.imagehost import ImageNotifier
+from llm_ipc_monitor.crop import annotate_boxes
+from llm_ipc_monitor.domain import Event, Frame
 
 
 def jpeg(width: int = 400, height: int = 200) -> bytes:
@@ -118,15 +118,15 @@ class Test运行状态标记:
     def _client(self, tmp_path: Path) -> object:
         from fastapi.testclient import TestClient
 
-        from the_watchman.adapters import FakeVideoSource
-        from the_watchman.config import WatchmanConfig
-        from the_watchman.hub import FrameHub
-        from the_watchman.rules import Rule
-        from the_watchman.tasks import Task, TaskState, TaskStore
-        from the_watchman.web import Runtime, create_app
+        from llm_ipc_monitor.adapters import FakeVideoSource
+        from llm_ipc_monitor.config import MonitorConfig
+        from llm_ipc_monitor.hub import FrameHub
+        from llm_ipc_monitor.rules import Rule
+        from llm_ipc_monitor.tasks import Task, TaskState, TaskStore
+        from llm_ipc_monitor.web import Runtime, create_app
 
         runtime = Runtime(
-            config=WatchmanConfig(),
+            config=MonitorConfig(),
             hub=FrameHub(FakeVideoSource([])),
             store=TaskStore(tmp_path / "tasks.json"),
         )
@@ -156,14 +156,14 @@ class Test运行状态标记:
     def test_没有任务时任务字段为空(self, tmp_path: Path) -> None:
         from fastapi.testclient import TestClient
 
-        from the_watchman.adapters import FakeVideoSource
-        from the_watchman.config import WatchmanConfig
-        from the_watchman.hub import FrameHub
-        from the_watchman.tasks import TaskStore
-        from the_watchman.web import Runtime, create_app
+        from llm_ipc_monitor.adapters import FakeVideoSource
+        from llm_ipc_monitor.config import MonitorConfig
+        from llm_ipc_monitor.hub import FrameHub
+        from llm_ipc_monitor.tasks import TaskStore
+        from llm_ipc_monitor.web import Runtime, create_app
 
         runtime = Runtime(
-            config=WatchmanConfig(),
+            config=MonitorConfig(),
             hub=FrameHub(FakeVideoSource([])),
             store=TaskStore(tmp_path / "empty.json"),
         )

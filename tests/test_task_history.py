@@ -12,14 +12,14 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from the_watchman.adapters import FakeDetector, FakeModelClient, FakeNotifier, FakeStorage
-from the_watchman.adapters import FakeVideoSource
-from the_watchman.config import WatchmanConfig
-from the_watchman.hub import FrameHub
-from the_watchman.rules import Rule
-from the_watchman.session import MonitorSession
-from the_watchman.tasks import Task, TaskState, TaskStore
-from the_watchman.web import Runtime, create_app
+from llm_ipc_monitor.adapters import FakeDetector, FakeModelClient, FakeNotifier, FakeStorage
+from llm_ipc_monitor.adapters import FakeVideoSource
+from llm_ipc_monitor.config import MonitorConfig
+from llm_ipc_monitor.hub import FrameHub
+from llm_ipc_monitor.rules import Rule
+from llm_ipc_monitor.session import MonitorSession
+from llm_ipc_monitor.tasks import Task, TaskState, TaskStore
+from llm_ipc_monitor.web import Runtime, create_app
 
 
 def make_task(state: TaskState, name: str = "黑猫监测") -> Task:
@@ -50,7 +50,7 @@ def runtime(tmp_path: Path, tasks: list[Task], camera: str | None = "cam") -> Ru
         )
 
     return Runtime(
-        config=WatchmanConfig(),
+        config=MonitorConfig(),
         hub=FrameHub(FakeVideoSource([])),
         store=store,
         session_factory=session_factory,

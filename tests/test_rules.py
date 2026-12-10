@@ -11,8 +11,8 @@ from __future__ import annotations
 
 import pytest
 
-from the_watchman.domain import Detection, ModelReply, Verdict
-from the_watchman.rules import DwellFilter, Rule, evaluate_object, evaluate_situation
+from llm_ipc_monitor.domain import Detection, ModelReply, Verdict
+from llm_ipc_monitor.rules import DwellFilter, Rule, evaluate_object, evaluate_situation
 
 
 def det(label: str, confidence: float, track_id: int) -> Detection:

@@ -13,9 +13,9 @@ import json
 import httpx
 import pytest
 
-from the_watchman.adapters import OpenAICompatModelClient
-from the_watchman.adapters.model import ModelError
-from the_watchman.domain import Frame
+from llm_ipc_monitor.adapters import OpenAICompatModelClient
+from llm_ipc_monitor.adapters.model import ModelError
+from llm_ipc_monitor.domain import Frame
 
 PROMPT = "婴儿是否有危险姿势"
 
@@ -198,14 +198,14 @@ class Test生成参数:
     """推理链是耗时主因：同一画面开推理 5713ms/407 token，关掉 1151ms/0 token。"""
 
     def test_项目默认保留少量推理(self) -> None:
-        from the_watchman.config import WatchmanConfig
+        from llm_ipc_monitor.config import MonitorConfig
 
-        assert WatchmanConfig().model_reasoning_effort == "low"
+        assert MonitorConfig().model_reasoning_effort == "low"
 
     def test_默认生成上限为正(self) -> None:
-        from the_watchman.config import WatchmanConfig
+        from llm_ipc_monitor.config import MonitorConfig
 
-        assert WatchmanConfig().model_max_tokens > 0
+        assert MonitorConfig().model_max_tokens > 0
 
     def _client(self, **kwargs: object) -> tuple[OpenAICompatModelClient, list[httpx.Request]]:
         captured: list[httpx.Request] = []
@@ -289,16 +289,16 @@ class Test生成参数:
         assert json.loads(captured[0].content)["max_tokens"] == 2560
 
     def test_默认上限足够宽松(self) -> None:
-        from the_watchman.config import WatchmanConfig
+        from llm_ipc_monitor.config import MonitorConfig
 
-        config = WatchmanConfig()
+        config = MonitorConfig()
         assert config.model_draft_max_tokens >= 10000
         assert config.model_max_tokens >= 2000
 
 
 class Test耗时日志:
     def test_日志带_token_明细(self) -> None:
-        from the_watchman.logbus import LOG
+        from llm_ipc_monitor.logbus import LOG
 
         LOG.clear()
 
@@ -326,7 +326,7 @@ class Test耗时日志:
         assert any("推理=407" in text for text in messages), messages
 
     def test_没有推理时不显示推理字段(self) -> None:
-        from the_watchman.logbus import LOG
+        from llm_ipc_monitor.logbus import LOG
 
         LOG.clear()
 

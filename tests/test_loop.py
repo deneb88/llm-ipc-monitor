@@ -10,16 +10,16 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from the_watchman.adapters import (
+from llm_ipc_monitor.adapters import (
     FakeDetector,
     FakeModelClient,
     FakeNotifier,
     FakeStorage,
     FakeVideoSource,
 )
-from the_watchman.domain import Detection, Frame, ModelReply
-from the_watchman.rules import Rule
-from the_watchman.session import MonitorSession
+from llm_ipc_monitor.domain import Detection, Frame, ModelReply
+from llm_ipc_monitor.rules import Rule
+from llm_ipc_monitor.session import MonitorSession
 
 
 def frame(timestamp: float) -> Frame:
@@ -172,7 +172,7 @@ class Test适配器可替换:
 
 class Test命令行:
     def test_演示命令跑通并产出事件(self, capsys: object) -> None:
-        from the_watchman.demo import run_fake_demo
+        from llm_ipc_monitor.demo import run_fake_demo
 
         events = run_fake_demo()
         assert len(events) == 1

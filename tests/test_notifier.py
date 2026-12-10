@@ -17,7 +17,7 @@ from urllib.parse import parse_qs
 import httpx
 import pytest
 
-from the_watchman.adapters import (
+from llm_ipc_monitor.adapters import (
     FakeDetector,
     FakeModelClient,
     FakeNotifier,
@@ -25,12 +25,12 @@ from the_watchman.adapters import (
     FakeVideoSource,
     ServerChanNotifier,
 )
-from the_watchman.adapters.serverchan import DEFAULT_ENDPOINT, NotifyError
-from the_watchman.domain import Detection, Event, Frame
-from the_watchman.rules import Rule
-from the_watchman.session import MonitorSession
+from llm_ipc_monitor.adapters.serverchan import DEFAULT_ENDPOINT, NotifyError
+from llm_ipc_monitor.domain import Detection, Event, Frame
+from llm_ipc_monitor.rules import Rule
+from llm_ipc_monitor.session import MonitorSession
 
-SOURCE = Path("src/the_watchman/adapters/serverchan.py")
+SOURCE = Path("src/llm_ipc_monitor/adapters/serverchan.py")
 
 
 def make_event(rule_name: str = "黑猫") -> Event:

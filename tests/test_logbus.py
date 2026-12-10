@@ -6,12 +6,12 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from the_watchman.adapters import FakeVideoSource
-from the_watchman.config import WatchmanConfig
-from the_watchman.hub import FrameHub
-from the_watchman.logbus import LogBus
-from the_watchman.tasks import TaskStore
-from the_watchman.web import Runtime, create_app
+from llm_ipc_monitor.adapters import FakeVideoSource
+from llm_ipc_monitor.config import MonitorConfig
+from llm_ipc_monitor.hub import FrameHub
+from llm_ipc_monitor.logbus import LogBus
+from llm_ipc_monitor.tasks import TaskStore
+from llm_ipc_monitor.web import Runtime, create_app
 
 
 class Test日志总线:
@@ -70,7 +70,7 @@ class Test日志总线:
 class Test日志接口:
     def _client(self, tmp_path: Path) -> TestClient:
         runtime = Runtime(
-            config=WatchmanConfig(),
+            config=MonitorConfig(),
             hub=FrameHub(FakeVideoSource([])),
             store=TaskStore(tmp_path / "tasks.json"),
         )
@@ -91,7 +91,7 @@ class Test日志接口:
 
     def test_日志接口不泄露凭据(self, tmp_path: Path) -> None:
         runtime = Runtime(
-            config=WatchmanConfig(model_api_key="super-secret"),
+            config=MonitorConfig(model_api_key="super-secret"),
             hub=FrameHub(FakeVideoSource([])),
             store=TaskStore(tmp_path / "tasks.json"),
         )
@@ -102,7 +102,7 @@ class Test日志接口:
 class Test页面包含日志面板:
     def test_首页有终端面板(self, tmp_path: Path) -> None:
         runtime = Runtime(
-            config=WatchmanConfig(),
+            config=MonitorConfig(),
             hub=FrameHub(FakeVideoSource([])),
             store=TaskStore(tmp_path / "tasks.json"),
         )

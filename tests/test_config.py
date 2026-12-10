@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from the_watchman.config import ConfigError, WatchmanConfig, load_config
+from llm_ipc_monitor.config import ConfigError, MonitorConfig, load_config
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
@@ -78,12 +78,12 @@ def scanned_files() -> list[Path]:
 
 class Test默认值:
     def test_通用项都有默认值(self) -> None:
-        config = WatchmanConfig()
+        config = MonitorConfig()
         for field in GENERIC_FIELDS:
             assert getattr(config, field) is not None, f"{field} 缺少默认值"
 
     def test_通用项默认值符合规格(self) -> None:
-        config = WatchmanConfig()
+        config = MonitorConfig()
         assert config.poll_interval_seconds == 10.0
         assert config.cooldown_seconds == 300.0
         assert config.reappear_seconds == 10.0
@@ -91,12 +91,12 @@ class Test默认值:
         assert config.monitor_duration_seconds == 3600.0
 
     def test_内网特定项没有默认值(self) -> None:
-        config = WatchmanConfig()
+        config = MonitorConfig()
         for field in INTRANET_FIELDS:
             assert getattr(config, field) is None, f"{field} 不应有默认值"
 
     def test_存储路径默认值落在临时目录(self) -> None:
-        config = WatchmanConfig()
+        config = MonitorConfig()
         temp_root = Path(tempfile.gettempdir()).resolve()
         assert config.storage_path.resolve().is_relative_to(temp_root)
 
@@ -104,7 +104,7 @@ class Test默认值:
 class Test必填项报错:
     @pytest.mark.parametrize("field", INTRANET_FIELDS)
     def test_缺失时点名报错且说明无默认值(self, field: str) -> None:
-        config = WatchmanConfig()
+        config = MonitorConfig()
         with pytest.raises(ConfigError) as excinfo:
             config.require(field)
         message = str(excinfo.value)
@@ -115,18 +115,18 @@ class Test必填项报错:
 class Test类型校验:
     def test_类型错误给出明确提示(self) -> None:
         with pytest.raises(Exception) as excinfo:
-            WatchmanConfig(poll_interval_seconds="不是数字")  # type: ignore[arg-type]
+            MonitorConfig(poll_interval_seconds="不是数字")  # type: ignore[arg-type]
         assert "poll_interval_seconds" in str(excinfo.value)
 
     def test_负数间隔被拒绝(self) -> None:
         with pytest.raises(Exception) as excinfo:
-            WatchmanConfig(poll_interval_seconds=-1)
+            MonitorConfig(poll_interval_seconds=-1)
         assert "poll_interval_seconds" in str(excinfo.value)
 
 
 class Test凭据不外泄:
     def test_密钥不出现在_repr_中(self) -> None:
-        config = WatchmanConfig(
+        config = MonitorConfig(
             model_api_key="secret-value",
             image_host_token="host-secret",
             notifier_sendkey="send-secret",

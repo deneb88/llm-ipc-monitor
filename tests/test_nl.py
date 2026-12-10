@@ -14,10 +14,10 @@ from pathlib import Path
 
 import pytest
 
-from the_watchman.adapters.model import ModelError
-from the_watchman.nl import RuleDrafter
-from the_watchman.rules import Rule
-from the_watchman.tasks import Task, TaskState, TaskStore
+from llm_ipc_monitor.adapters.model import ModelError
+from llm_ipc_monitor.nl import RuleDrafter
+from llm_ipc_monitor.rules import Rule
+from llm_ipc_monitor.tasks import Task, TaskState, TaskStore
 
 
 class ScriptedClient:

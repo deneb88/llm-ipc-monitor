@@ -16,15 +16,15 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from the_watchman.adapters import FakeVideoSource
-from the_watchman.adapters.storage import FileStorage
-from the_watchman.config import WatchmanConfig
-from the_watchman.domain import Event, Frame
-from the_watchman.hub import FrameHub
-from the_watchman.tasks import TaskStore
-from the_watchman.web import Runtime, create_app
+from llm_ipc_monitor.adapters import FakeVideoSource
+from llm_ipc_monitor.adapters.storage import FileStorage
+from llm_ipc_monitor.config import MonitorConfig
+from llm_ipc_monitor.domain import Event, Frame
+from llm_ipc_monitor.hub import FrameHub
+from llm_ipc_monitor.tasks import TaskStore
+from llm_ipc_monitor.web import Runtime, create_app
 
-HTML = Path("src/the_watchman/web/static/index.html")
+HTML = Path("src/llm_ipc_monitor/web/static/index.html")
 
 
 def page() -> str:
@@ -51,7 +51,7 @@ def make_event(timestamp: float, name: str = "盆栽监测", with_frame: bool = 
 def runtime(tmp_path: Path) -> tuple[Runtime, FileStorage]:
     storage = FileStorage(tmp_path, retention_days=30)
     rt = Runtime(
-        config=WatchmanConfig(),
+        config=MonitorConfig(),
         hub=FrameHub(FakeVideoSource([])),
         store=TaskStore(tmp_path / "tasks.json"),
         storage=storage,
@@ -154,7 +154,7 @@ class Test接口:
 
     def test_未启用存储时返回空(self, tmp_path: Path) -> None:
         rt = Runtime(
-            config=WatchmanConfig(),
+            config=MonitorConfig(),
             hub=FrameHub(FakeVideoSource([])),
             store=TaskStore(tmp_path / "tasks.json"),
         )

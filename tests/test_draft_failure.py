@@ -10,12 +10,12 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from the_watchman.adapters import FakeVideoSource
-from the_watchman.adapters.model import ModelError
-from the_watchman.config import WatchmanConfig
-from the_watchman.hub import FrameHub
-from the_watchman.tasks import TaskStore
-from the_watchman.web import Runtime, create_app
+from llm_ipc_monitor.adapters import FakeVideoSource
+from llm_ipc_monitor.adapters.model import ModelError
+from llm_ipc_monitor.config import MonitorConfig
+from llm_ipc_monitor.hub import FrameHub
+from llm_ipc_monitor.tasks import TaskStore
+from llm_ipc_monitor.web import Runtime, create_app
 
 TRUNCATED = '{"supported": true, "rule": {"name": "黑猫进食或饮水检测", "prompt": "观察画面中的黑猫是否'
 
@@ -32,7 +32,7 @@ class BrokenDrafter:
 
 def client(tmp_path: Path) -> TestClient:
     runtime = Runtime(
-        config=WatchmanConfig(),
+        config=MonitorConfig(),
         hub=FrameHub(FakeVideoSource([])),
         store=TaskStore(tmp_path / "tasks.json"),
         drafter=BrokenDrafter,
@@ -62,7 +62,7 @@ class Test解析失败的处理:
         assert api.get("/api/tasks").json()["tasks"] == []
 
     def test_失败会写进日志(self, tmp_path: Path) -> None:
-        from the_watchman.logbus import LOG
+        from llm_ipc_monitor.logbus import LOG
 
         LOG.clear()
         client(tmp_path).post(
@@ -74,7 +74,7 @@ class Test解析失败的处理:
 
 class Test截断提示:
     def test_截断时提示调大上限(self) -> None:
-        from the_watchman.adapters.model import _parse
+        from llm_ipc_monitor.adapters.model import _parse
 
         try:
             _parse('{"a": "未闭合')
@@ -84,7 +84,7 @@ class Test截断提示:
             raise AssertionError("应当抛出 ModelError")
 
     def test_非截断错误不误报(self) -> None:
-        from the_watchman.adapters.model import _parse
+        from llm_ipc_monitor.adapters.model import _parse
 
         try:
             _parse("完全不是 JSON")
