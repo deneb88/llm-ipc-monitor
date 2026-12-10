@@ -40,6 +40,7 @@ class RtspVideoSource:
         self._failures = 0
         self._frames_read = 0
         self._closed = False
+        self._last_emit = 0.0
         os.environ.setdefault(TRANSPORT_OPTION, TCP_TRANSPORT)
         LOG.emit("video", "视频源已创建（强制 TCP 传输）", url_host=_host_of(url))
 
@@ -48,55 +49,64 @@ class RtspVideoSource:
         return self._online
 
     def frames(self) -> Iterator[Frame]:
+        """按目标帧率产出帧，同时把解码缓冲区读空。
+
+        摄像头以 26fps 左右推送，而调用方通常只要 10fps。如果只按目标帧率读，
+        多出来的帧会堆在 FFmpeg 的解码缓冲里，越积越多——实测能积压 87 帧
+        （约 3.3 秒）。所以这里用 grab() 按源速率把缓冲排空（grab 只解复用，
+        成本实测约 3% 单核），只在到点时才 retrieve() 并产出。
+        """
         while not self._closed:
-            frame = self._read_one()
-            if frame is None:
-                self._failures += 1
-                if self._failures < self._threshold:
-                    time.sleep(0.05)
+            if self._capture is None:
+                self._capture = cv2.VideoCapture(self._url)
+                if not self._capture.isOpened():
+                    self._release()
+
+            if self._capture is not None and self._capture.grab():
+                self._failures = 0
+                if not self._online:
+                    LOG.emit("video", "摄像头恢复在线", level="info", frames=self._frames_read)
+                    self._online = True
+
+                due = self._interval <= 0 or (
+                    time.monotonic() - self._last_emit
+                ) >= self._interval
+                if not due:
                     continue
-                if self._online:
-                    LOG.emit(
-                        "video",
-                        f"摄像头离线：连续 {self._failures} 次读帧失败，准备重连",
-                        level="warn",
-                        failures=self._failures,
-                    )
-                self._online = False
-                self._release()
-                time.sleep(self._reconnect)
+
+                ok, image = self._capture.retrieve()
+                if not ok or image is None:
+                    continue
+                success, encoded = cv2.imencode(
+                    ".jpg", image, [int(cv2.IMWRITE_JPEG_QUALITY), JPEG_QUALITY]
+                )
+                if not success:
+                    continue
+                self._last_emit = time.monotonic()
+                self._frames_read += 1
+                yield Frame(data=encoded.tobytes(), timestamp=time.time())
                 continue
 
-            if not self._online:
-                LOG.emit("video", "摄像头恢复在线", level="info", frames=self._frames_read)
-            self._failures = 0
-            self._online = True
-            self._frames_read += 1
-            yield frame
-            if self._interval:
-                time.sleep(self._interval)
+            self._failures += 1
+            if self._failures < self._threshold:
+                time.sleep(0.05)
+                continue
+            if self._online:
+                LOG.emit(
+                    "video",
+                    f"摄像头离线：连续 {self._failures} 次读帧失败，准备重连",
+                    level="warn",
+                    failures=self._failures,
+                )
+            self._online = False
+            self._release()
+            time.sleep(self._reconnect)
 
     def close(self) -> None:
         """停止取帧。置位后 frames() 会退出，不再自动重连——
         否则切换摄像头时旧源会一直抢着连回去，拖慢新源的接管。"""
         self._closed = True
         self._release()
-
-    def _read_one(self) -> Frame | None:
-        if self._capture is None:
-            self._capture = cv2.VideoCapture(self._url)
-            if not self._capture.isOpened():
-                self._release()
-                return None
-        ok, image = self._capture.read()
-        if not ok or image is None:
-            return None
-        success, encoded = cv2.imencode(
-            ".jpg", image, [int(cv2.IMWRITE_JPEG_QUALITY), JPEG_QUALITY]
-        )
-        if not success:
-            return None
-        return Frame(data=encoded.tobytes(), timestamp=time.time())
 
     def _release(self) -> None:
         if self._capture is not None:

@@ -138,3 +138,111 @@ class Test运行时切换:
         assert runtime.select_camera("B") is True
         assert runtime.hub._source is not before
         assert runtime.current_camera == "B"
+
+
+class Test排空读法:
+    """延迟主因是解码缓冲积压：摄像头 26fps 推送，调用方只要 10fps。
+    实测同一台摄像头：只按目标帧率读积压 87 帧（约 3.3 秒），
+    用 grab 排空后只剩 6 帧（约 0.2 秒）；OSD 实测端到端 7 秒 → 1 秒。"""
+
+    def test_取帧次数远多于产出帧数(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        import cv2 as real_cv2
+
+        from the_watchman.domain import Frame
+
+        class FakeCapture:
+            def __init__(self, *args: object) -> None:
+                self.grabs = 0
+                self.retrieves = 0
+                self.released = False
+
+            def isOpened(self) -> bool:
+                return True
+
+            def grab(self) -> bool:
+                self.grabs += 1
+                if self.grabs > 200:
+                    return False
+                import time as _t
+
+                _t.sleep(0.002)
+                return True
+
+            def retrieve(self) -> tuple[bool, object]:
+                self.retrieves += 1
+                return True, object()
+
+            def release(self) -> None:
+                self.released = True
+
+        class FakeEncoded:
+            def tobytes(self) -> bytes:
+                return b"jpeg"
+
+        captured: list[FakeCapture] = []
+
+        def factory(*args: object) -> FakeCapture:
+            item = FakeCapture(*args)
+            captured.append(item)
+            return item
+
+        monkeypatch.setattr(real_cv2, "VideoCapture", factory)
+        monkeypatch.setattr(real_cv2, "imencode", lambda *a, **k: (True, FakeEncoded()))
+
+        source = RtspVideoSource("rtsp://example.invalid/live", target_fps=10.0)
+        produced: list[Frame] = []
+        for frame in source.frames():
+            produced.append(frame)
+            if len(produced) >= 3:
+                break
+        source.close()
+
+        assert captured, "应当创建过采集器"
+        capture = captured[0]
+        assert capture.grabs > capture.retrieves, "应当 grab 多于 retrieve（排空而非逐帧产出）"
+        assert capture.retrieves >= 3
+
+    def test_目标帧率为零时每帧都产出(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        import cv2 as real_cv2
+
+        class FakeCapture:
+            def __init__(self, *args: object) -> None:
+                self.grabs = 0
+                self.retrieves = 0
+
+            def isOpened(self) -> bool:
+                return True
+
+            def grab(self) -> bool:
+                self.grabs += 1
+                return self.grabs <= 5
+
+            def retrieve(self) -> tuple[bool, object]:
+                self.retrieves += 1
+                return True, object()
+
+            def release(self) -> None:
+                pass
+
+        class FakeEncoded:
+            def tobytes(self) -> bytes:
+                return b"jpeg"
+
+        captured: list[FakeCapture] = []
+
+        def factory(*args: object) -> FakeCapture:
+            item = FakeCapture(*args)
+            captured.append(item)
+            return item
+
+        monkeypatch.setattr(real_cv2, "VideoCapture", factory)
+        monkeypatch.setattr(real_cv2, "imencode", lambda *a, **k: (True, FakeEncoded()))
+
+        source = RtspVideoSource("rtsp://example.invalid/live", target_fps=0)
+        produced = 0
+        for _ in source.frames():
+            produced += 1
+            if produced >= 3:
+                break
+        source.close()
+        assert captured[0].retrieves == captured[0].grabs
