@@ -72,49 +72,62 @@ class OpenAICompatModelClient:
         api_key: str,
         model: str,
         timeout: float = 60.0,
+        reasoning_effort: str = "",
+        max_tokens: int = 0,
         client: httpx.Client | None = None,
     ) -> None:
         self._base_url = base_url.rstrip("/")
         self._api_key = api_key
         self._model = model
+        self._reasoning_effort = reasoning_effort
+        self._max_tokens = max_tokens
         self._client = client or httpx.Client(timeout=timeout, trust_env=False)
+
+    def _body(self, messages: list[dict[str, Any]]) -> dict[str, Any]:
+        body: dict[str, Any] = {"model": self._model, "messages": messages}
+        if self._reasoning_effort:
+            body["reasoning_effort"] = self._reasoning_effort
+        if self._max_tokens:
+            body["max_tokens"] = self._max_tokens
+        return body
 
     def judge(self, frames: Sequence[Frame], prompt: str) -> ModelReply:
         content: list[dict[str, Any]] = [{"type": "text", "text": prompt}]
         content.extend(
             {"type": "image_url", "image_url": {"url": _data_uri(frame)}} for frame in frames
         )
-        body = {
-            "model": self._model,
-            "messages": [
+        body = self._body(
+            [
                 {"role": "system", "content": SYSTEM_PROMPT},
                 {"role": "user", "content": content},
-            ],
-        }
+            ]
+        )
         LOG.emit("model", f"送 {len(frames)} 帧给模型判定：{prompt}", frames=len(frames))
         started = time.perf_counter()
-        raw = self._post(body)
-        reply = _parse(raw)
+        payload = self._post(body)
+        elapsed_ms = (time.perf_counter() - started) * 1000
+        reply = _parse(_content_of(payload))
+        usage = _usage_of(payload)
         LOG.emit(
             "model",
             f"模型回复 matched={reply.matched} 置信度 {reply.confidence:.2f} "
-            f"（{(time.perf_counter() - started) * 1000:.0f} ms）：{reply.description}",
+            f"（{elapsed_ms:.0f} ms，{usage}）：{reply.description}",
             matched=reply.matched,
             confidence=round(reply.confidence, 2),
+            ms=round(elapsed_ms),
         )
         return reply
 
     def complete(self, system: str, user: str) -> str:
-        body = {
-            "model": self._model,
-            "messages": [
+        body = self._body(
+            [
                 {"role": "system", "content": system},
                 {"role": "user", "content": user},
-            ],
-        }
-        return self._post(body)
+            ]
+        )
+        return _content_of(self._post(body))
 
-    def _post(self, body: dict[str, Any]) -> str:
+    def _post(self, body: dict[str, Any]) -> dict[str, Any]:
         try:
             response = self._client.post(
                 f"{self._base_url}/chat/completions",
@@ -131,10 +144,33 @@ class OpenAICompatModelClient:
 
         try:
             payload = response.json()
-            content_text = payload["choices"][0]["message"]["content"]
-        except (ValueError, KeyError, IndexError, TypeError) as exc:
-            raise ModelError(f"模型响应结构异常：{exc}") from exc
+        except ValueError as exc:
+            raise ModelError(f"模型响应不是 JSON：{exc}") from exc
+        if not isinstance(payload, dict):
+            raise ModelError("模型响应不是对象")
+        return payload
 
-        if not isinstance(content_text, str):
-            raise ModelError("模型响应的 content 不是字符串")
-        return content_text
+
+def _content_of(payload: dict[str, Any]) -> str:
+    try:
+        content = payload["choices"][0]["message"]["content"]
+    except (KeyError, IndexError, TypeError) as exc:
+        raise ModelError(f"模型响应结构异常：{exc}") from exc
+    if not isinstance(content, str):
+        raise ModelError("模型响应的 content 不是字符串")
+    return content
+
+
+def _usage_of(payload: dict[str, Any]) -> str:
+    """把 token 明细压成一行，便于日志里看耗时构成。"""
+    usage = payload.get("usage")
+    if not isinstance(usage, dict):
+        return "tokens=?"
+    total = usage.get("completion_tokens")
+    details = usage.get("completion_tokens_details")
+    reasoning = details.get("reasoning_tokens") if isinstance(details, dict) else None
+    prompt_tokens = usage.get("prompt_tokens")
+    parts = [f"prompt={prompt_tokens}", f"out={total}"]
+    if isinstance(reasoning, int) and reasoning > 0:
+        parts.append(f"推理={reasoning}")
+    return "tokens(" + ",".join(parts) + ")"

@@ -42,6 +42,8 @@ def _model_client(config: WatchmanConfig) -> OpenAICompatModelClient:
         base_url=config.require_text("model_base_url"),
         api_key=config.require_secret("model_api_key"),
         model=config.require_text("model_name"),
+        reasoning_effort=config.model_reasoning_effort,
+        max_tokens=config.model_max_tokens,
     )
 
 

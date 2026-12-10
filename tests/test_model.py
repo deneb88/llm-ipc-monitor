@@ -192,3 +192,119 @@ class Test凭据卫生:
             model="test-model",
         )
         assert "super-secret" not in repr(client)
+
+
+class Test生成参数:
+    """推理链是耗时主因：同一画面开推理 5713ms/407 token，关掉 1151ms/0 token。"""
+
+    def _client(self, **kwargs: object) -> tuple[OpenAICompatModelClient, list[httpx.Request]]:
+        captured: list[httpx.Request] = []
+
+        def handle(request: httpx.Request) -> httpx.Response:
+            captured.append(request)
+            return reply('{"matched": true, "confidence": 0.9, "description": "x"}')
+
+        client = httpx.Client(transport=httpx.MockTransport(handle), trust_env=False)
+        return (
+            OpenAICompatModelClient(
+                base_url="http://model.example.invalid/v1",
+                api_key="k",
+                model="m",
+                client=client,
+                **kwargs,  # type: ignore[arg-type]
+            ),
+            captured,
+        )
+
+    def test_默认不发送生成限制(self) -> None:
+        client, captured = self._client()
+        client.judge(frames(1), PROMPT)
+        body = json.loads(captured[0].content)
+        assert "reasoning_effort" not in body
+        assert "max_tokens" not in body
+
+    def test_可发送推理强度(self) -> None:
+        client, captured = self._client(reasoning_effort="none")
+        client.judge(frames(1), PROMPT)
+        assert json.loads(captured[0].content)["reasoning_effort"] == "none"
+
+    def test_可发送生成上限(self) -> None:
+        client, captured = self._client(max_tokens=256)
+        client.judge(frames(1), PROMPT)
+        assert json.loads(captured[0].content)["max_tokens"] == 256
+
+    def test_上限为零时不发送(self) -> None:
+        client, captured = self._client(max_tokens=0)
+        client.judge(frames(1), PROMPT)
+        assert "max_tokens" not in json.loads(captured[0].content)
+
+    def test_文本补全也带参数(self) -> None:
+        client, captured = self._client(reasoning_effort="none", max_tokens=64)
+
+        def handle(request: httpx.Request) -> httpx.Response:
+            captured.append(request)
+            return reply("ok")
+
+        client._client = httpx.Client(transport=httpx.MockTransport(handle), trust_env=False)
+        client.complete("sys", "user")
+        body = json.loads(captured[0].content)
+        assert body["reasoning_effort"] == "none"
+        assert body["max_tokens"] == 64
+
+
+class Test耗时日志:
+    def test_日志带_token_明细(self) -> None:
+        from the_watchman.logbus import LOG
+
+        LOG.clear()
+
+        def handle(_: httpx.Request) -> httpx.Response:
+            return httpx.Response(
+                200,
+                json={
+                    "choices": [{"message": {"content": '{"matched": true, "confidence": 0.9, "description": "x"}'}}],
+                    "usage": {
+                        "prompt_tokens": 351,
+                        "completion_tokens": 444,
+                        "completion_tokens_details": {"reasoning_tokens": 407},
+                    },
+                },
+            )
+
+        client = OpenAICompatModelClient(
+            base_url="http://model.example.invalid/v1",
+            api_key="k",
+            model="m",
+            client=httpx.Client(transport=httpx.MockTransport(handle), trust_env=False),
+        )
+        client.judge(frames(1), PROMPT)
+        messages = [entry.message for entry in LOG.entries() if entry.source == "model"]
+        assert any("推理=407" in text for text in messages), messages
+
+    def test_没有推理时不显示推理字段(self) -> None:
+        from the_watchman.logbus import LOG
+
+        LOG.clear()
+
+        def handle(_: httpx.Request) -> httpx.Response:
+            return httpx.Response(
+                200,
+                json={
+                    "choices": [{"message": {"content": '{"matched": false, "confidence": 0.2, "description": "y"}'}}],
+                    "usage": {
+                        "prompt_tokens": 351,
+                        "completion_tokens": 42,
+                        "completion_tokens_details": {"reasoning_tokens": 0},
+                    },
+                },
+            )
+
+        client = OpenAICompatModelClient(
+            base_url="http://model.example.invalid/v1",
+            api_key="k",
+            model="m",
+            client=httpx.Client(transport=httpx.MockTransport(handle), trust_env=False),
+        )
+        client.judge(frames(1), PROMPT)
+        messages = [entry.message for entry in LOG.entries() if entry.source == "model"]
+        assert any("out=42" in text and "推理" not in text for text in messages), messages
