@@ -12,6 +12,8 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError
 
+from llm_ipc_monitor.notify_text import NotifyTemplates
+
 __all__ = ["ConfigError", "MonitorConfig", "load_config"]
 
 
@@ -45,6 +47,20 @@ class MonitorConfig(BaseModel):
     model_max_tokens: int = Field(default=2560, ge=0)
     model_draft_max_tokens: int = Field(default=10240, ge=0)
     fault_notify_kinds: list[str] = Field(default_factory=lambda: ["video_offline"])
+    notifier_kind: str = "serverchan"
+    notifier_timeout_seconds: float = Field(default=10.0, gt=0)
+    notify_event_title: str = "监测触发：{rule_name}"
+    notify_event_body: str = (
+        "- 时间：{time}\n- 任务：{rule_name}\n- 置信度：{confidence}\n- 描述：{description}\n"
+    )
+    notify_image_label: str = "画面"
+    notify_fault_title: str = "监测故障：{kind}"
+    notify_stop_title: str = "监测已停止：{rule_name}"
+    notify_stop_body: str = (
+        "监测时长 {duration} 秒已用尽，任务已自动停止。需要继续请回 Web 把时长拉长。"
+    )
+    video_target_fps: float = Field(default=10.0, ge=0)
+    model_timeout_seconds: float = Field(default=60.0, gt=0)
 
     # 内网特定项：无默认值
     camera_url: str | None = None
@@ -78,6 +94,16 @@ class MonitorConfig(BaseModel):
     def require_secret(self, field: str) -> str:
         value = self.require(field)
         return value.get_secret_value() if isinstance(value, SecretStr) else value
+
+    def notify_templates(self) -> NotifyTemplates:
+        return NotifyTemplates(
+            event_title=self.notify_event_title,
+            event_body=self.notify_event_body,
+            image_label=self.notify_image_label,
+            fault_title=self.notify_fault_title,
+            stop_title=self.notify_stop_title,
+            stop_body=self.notify_stop_body,
+        )
 
 
 def load_config(path: Path) -> MonitorConfig:

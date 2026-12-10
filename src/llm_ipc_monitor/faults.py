@@ -13,6 +13,7 @@ from enum import Enum
 from llm_ipc_monitor.adapters import Notifier
 from llm_ipc_monitor.domain import Alert, AlertCategory
 from llm_ipc_monitor.logbus import LOG
+from llm_ipc_monitor.notify_text import NotifyTemplates
 
 __all__ = ["DEFAULT_NOTIFY_KINDS", "FaultKind", "FaultReporter"]
 
@@ -32,12 +33,14 @@ class FaultReporter:
         notifier: Notifier,
         repeat_seconds: float = 1800.0,
         notify_kinds: Sequence[str] | None = None,
+        templates: NotifyTemplates | None = None,
     ) -> None:
         self._notifier = notifier
         self._repeat = repeat_seconds
         self._notify_kinds = set(
             DEFAULT_NOTIFY_KINDS if notify_kinds is None else notify_kinds
         )
+        self._templates = templates or NotifyTemplates()
         self._last_reported: dict[FaultKind, float] = {}
 
     def report(self, kind: FaultKind, message: str, now: float) -> bool:
@@ -60,7 +63,7 @@ class FaultReporter:
         self._notifier.notify_alert(
             Alert(
                 category=AlertCategory.FAULT,
-                title=f"监测故障：{kind.value}",
+                title=self._templates.render_fault_title(kind.value),
                 body=message,
             )
         )

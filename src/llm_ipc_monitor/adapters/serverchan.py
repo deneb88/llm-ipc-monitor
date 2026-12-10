@@ -13,6 +13,7 @@ import httpx
 
 from llm_ipc_monitor.domain import Alert, Event
 from llm_ipc_monitor.logbus import LOG
+from llm_ipc_monitor.notify_text import NotifyTemplates, one_line
 
 __all__ = ["DEFAULT_ENDPOINT", "NotifyError", "ServerChanNotifier"]
 
@@ -28,17 +29,12 @@ def _mask(sendkey: str) -> str:
     return f"{sendkey[:6]}***" if len(sendkey) > 6 else "***"
 
 
-def _title(event: Event) -> str:
-    return f"监测触发：{event.rule_name}".replace("\n", " ").replace("\r", " ")
+def _title(event: Event, templates: NotifyTemplates) -> str:
+    return templates.render_event_title(event)
 
 
-def _body(event: Event) -> str:
-    return (
-        f"- 时间：{event.timestamp}\n"
-        f"- 任务：{event.rule_name}\n"
-        f"- 置信度：{event.confidence:.2f}\n"
-        f"- 描述：{event.description}\n"
-    )
+def _body(event: Event, templates: NotifyTemplates) -> str:
+    return templates.render_event_body(event)
 
 
 class ServerChanNotifier:
@@ -46,11 +42,14 @@ class ServerChanNotifier:
         self,
         sendkey: str,
         endpoint: str = DEFAULT_ENDPOINT,
+        templates: NotifyTemplates | None = None,
+        timeout: float = 10.0,
         client: httpx.Client | None = None,
     ) -> None:
         self._sendkey = sendkey
         self._endpoint = endpoint.rstrip("/")
-        self._client = client or httpx.Client(timeout=10.0, trust_env=False)
+        self._templates = templates or NotifyTemplates()
+        self._client = client or httpx.Client(timeout=timeout, trust_env=False)
 
     def url(self) -> str:
         if not self._sendkey.startswith("sctp"):
@@ -61,14 +60,13 @@ class ServerChanNotifier:
         return f"https://{match.group(1)}.push.ft07.com/send/{self._sendkey}.send"
 
     def notify(self, event: Event, image_url: str | None = None) -> None:
-        body = _body(event)
+        body = _body(event, self._templates)
         if image_url is not None:
-            body += f"- 画面：![截图]({image_url})\n"
-        self._send(_title(event), body)
+            body += f"- {self._templates.image_label}：![截图]({image_url})\n"
+        self._send(_title(event, self._templates), body)
 
     def notify_alert(self, alert: Alert) -> None:
-        title = alert.title.replace("\n", " ").replace("\r", " ")
-        self._send(title, alert.body)
+        self._send(one_line(alert.title), alert.body)
 
     def _send(self, title: str, desp: str) -> None:
         try:

@@ -9,19 +9,37 @@ retention_days = 30               # 事件与截图保留天数
 monitor_duration_seconds = 3600.0 # 单次监测时长上限（秒）
 storage_path = ""                 # 留空则使用系统临时目录；长期保留请改成自己的路径
 crop_before_send = false          # 送图给模型前是否只发裁剪小图
-notifier_endpoint = "https://sctapi.ftqq.com"  # 通知服务地址；Server酱³ 填 https://sctapi.ft07.com
-detector_device = "cpu"         # 检测器运行设备；本机有 GPU 时可填 cuda:0
-image_host_kind = "http_put"    # 图床类型：http_put 或 aliyun_oss
-oss_prefix = ""                 # OSS 对象前缀
-oss_presign_expires = 86400     # OSS 预签名链接有效期（秒）
-stop_when_no_viewer = true     # 所有页面关闭后自动停止监测
-viewer_grace_seconds = 15.0    # 页面全关后等多久再停（刷新页面不会误停）
-model_reasoning_effort = "low"   # 推理强度：none/low/medium/high；空字符串表示不发送该参数
-model_max_tokens = 2560        # 画面判定单次生成上限；0 表示不限制
-model_draft_max_tokens = 10240  # 自然语言转规则的上限，要放宽——规则 JSON 很长，太小会被截断
+detector_device = "cpu"           # 检测器运行设备；本机有 GPU 时可填 cuda:0
+stop_when_no_viewer = true        # 所有页面关闭后自动停止监测
+viewer_grace_seconds = 15.0       # 页面全关后等多久再停（刷新页面不会误停）
+video_target_fps = 10.0           # 画面与判定帧率；调高更跟手，代价是编码 CPU
+
+# ── 模型 ──────────────────────────────────────────────────────
+model_reasoning_effort = "low"    # 推理强度：none/low/medium/high；空字符串表示不发送
+model_max_tokens = 2560           # 画面判定单次生成上限；0 表示不限制
+model_draft_max_tokens = 10240    # 自然语言转规则的上限，要放宽——规则 JSON 很长
+model_timeout_seconds = 60.0      # 单次调用超时；超时会重试一次
+
+# ── 通知 ──────────────────────────────────────────────────────
+notifier_kind = "serverchan"      # 渠道类型；一期只实现 serverchan
+notifier_endpoint = "https://sctapi.ftqq.com"  # Server酱³ 填 https://sctapi.ft07.com
+notifier_timeout_seconds = 10.0
 fault_notify_kinds = ["video_offline"]  # 哪些故障推微信；其余只落日志
 
-# ── 内网特定项：无默认值，用到对应能力时必须填写 ──────────────────
+# 通知文案模板。{...} 是占位符，模板里要写字面花括号请写 {{ 与 }}
+notify_event_title = "监测触发：{rule_name}"
+notify_event_body = "- 时间：{time}\n- 任务：{rule_name}\n- 置信度：{confidence}\n- 描述：{description}\n"
+notify_image_label = "画面"
+notify_fault_title = "监测故障：{kind}"
+notify_stop_title = "监测已停止：{rule_name}"
+notify_stop_body = "监测时长 {duration} 秒已用尽，任务已自动停止。需要继续请回 Web 把时长拉长。"
+
+# ── 图床 ──────────────────────────────────────────────────────
+image_host_kind = "http_put"      # http_put 或 aliyun_oss
+oss_prefix = ""                   # OSS 对象前缀
+oss_presign_expires = 86400       # OSS 预签名链接有效期（秒）
+
+# ── 环境特定项：无默认值，用到对应能力时必须填写 ──────────────────
 camera_url = ""        # 例：rtsp://user:pass@camera.example.invalid:554/stream
 model_base_url = ""    # 例：http://model.example.invalid:8091/v1
 model_api_key = ""

@@ -11,6 +11,7 @@ from llm_ipc_monitor.domain import Alert, AlertCategory, Detection, Event, Frame
 from llm_ipc_monitor.events import EventGenerator
 from llm_ipc_monitor.faults import FaultKind, FaultReporter
 from llm_ipc_monitor.logbus import LOG
+from llm_ipc_monitor.notify_text import NotifyTemplates
 from llm_ipc_monitor.rules import DwellFilter, Rule, evaluate_object, evaluate_situation
 from llm_ipc_monitor.stats import HitSnapshot, HitStats
 
@@ -31,6 +32,7 @@ class MonitorSession:
         started_at: float = 0.0,
         reappear_seconds: float = 10.0,
         fault_notify_kinds: Sequence[str] | None = None,
+        templates: NotifyTemplates | None = None,
         box_sink: Callable[[Sequence[Detection]], None] | None = None,
     ) -> None:
         self._rule = rule
@@ -49,7 +51,10 @@ class MonitorSession:
             reappear_seconds=reappear_seconds,
         )
         self._stats = HitStats(started_at)
-        self._faults = FaultReporter(notifier, notify_kinds=fault_notify_kinds)
+        self._templates = templates or NotifyTemplates()
+        self._faults = FaultReporter(
+            notifier, notify_kinds=fault_notify_kinds, templates=self._templates
+        )
         self._expired = False
         self._last_miss_log = float("-inf")
 
@@ -143,13 +148,11 @@ class MonitorSession:
         if self._expired:
             return
         self._expired = True
+        templates = self._templates
         self._notifier.notify_alert(
             Alert(
                 category=AlertCategory.LIFECYCLE,
-                title=f"监测已停止：{self._rule.name}",
-                body=(
-                    f"监测时长 {self._duration} 秒已用尽，任务已自动停止。"
-                    "需要继续请回 Web 把时长拉长。"
-                ),
+                title=templates.render_stop_title(self._rule.name),
+                body=templates.render_stop_body(self._duration),
             )
         )

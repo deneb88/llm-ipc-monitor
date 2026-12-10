@@ -45,6 +45,7 @@ def _model_client(config: MonitorConfig) -> OpenAICompatModelClient:
         reasoning_effort=config.model_reasoning_effort,
         max_tokens=config.model_max_tokens,
         draft_max_tokens=config.model_draft_max_tokens,
+        timeout=config.model_timeout_seconds,
     )
 
 
@@ -67,9 +68,16 @@ def _image_host(config: MonitorConfig) -> ImageHost | None:
 
 
 def _notifier(config: MonitorConfig) -> Notifier:
-    inner = ServerChanNotifier(
+    if config.notifier_kind != "serverchan":
+        raise ConfigError(
+            f"不支持的通知渠道 notifier_kind={config.notifier_kind!r}；"
+            "一期只实现 serverchan，其他渠道请实现 Notifier 协议后注册"
+        )
+    inner: Notifier = ServerChanNotifier(
         sendkey=config.require_secret("notifier_sendkey"),
         endpoint=config.notifier_endpoint,
+        templates=config.notify_templates(),
+        timeout=config.notifier_timeout_seconds,
     )
     host = _image_host(config)
     if host is None:
@@ -86,7 +94,10 @@ def build_runtime(config: MonitorConfig) -> Runtime:
 
     current = cameras.all()[0].name if cameras.all() else None
     source: VideoSource = (
-        RtspVideoSource(cameras.get(current).url)  # type: ignore[union-attr]
+        RtspVideoSource(
+            cameras.get(current).url,  # type: ignore[union-attr]
+            target_fps=config.video_target_fps,
+        )
         if current is not None
         else NullVideoSource()
     )
@@ -117,6 +128,7 @@ def build_runtime(config: MonitorConfig) -> Runtime:
             started_at=time.time(),
             reappear_seconds=config.reappear_seconds,
             fault_notify_kinds=config.fault_notify_kinds,
+            templates=config.notify_templates(),
             box_sink=box_sink,
         )
 
@@ -127,7 +139,9 @@ def build_runtime(config: MonitorConfig) -> Runtime:
         drafter=drafter,
         session_factory=session_factory,
         cameras=cameras,
-        source_factory=RtspVideoSource,
+        source_factory=lambda url: RtspVideoSource(
+            url, target_fps=config.video_target_fps
+        ),
         current_camera=current,
         storage=storage,
     )
