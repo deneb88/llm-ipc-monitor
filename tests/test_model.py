@@ -197,6 +197,16 @@ class Test凭据卫生:
 class Test生成参数:
     """推理链是耗时主因：同一画面开推理 5713ms/407 token，关掉 1151ms/0 token。"""
 
+    def test_项目默认保留少量推理(self) -> None:
+        from the_watchman.config import WatchmanConfig
+
+        assert WatchmanConfig().model_reasoning_effort == "low"
+
+    def test_默认生成上限为正(self) -> None:
+        from the_watchman.config import WatchmanConfig
+
+        assert WatchmanConfig().model_max_tokens > 0
+
     def _client(self, **kwargs: object) -> tuple[OpenAICompatModelClient, list[httpx.Request]]:
         captured: list[httpx.Request] = []
 
