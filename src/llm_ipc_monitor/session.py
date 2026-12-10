@@ -30,6 +30,7 @@ class MonitorSession:
         duration_seconds: float | None = None,
         started_at: float = 0.0,
         reappear_seconds: float = 10.0,
+        fault_notify_kinds: Sequence[str] | None = None,
         box_sink: Callable[[Sequence[Detection]], None] | None = None,
     ) -> None:
         self._rule = rule
@@ -48,7 +49,7 @@ class MonitorSession:
             reappear_seconds=reappear_seconds,
         )
         self._stats = HitStats(started_at)
-        self._faults = FaultReporter(notifier)
+        self._faults = FaultReporter(notifier, notify_kinds=fault_notify_kinds)
         self._expired = False
         self._last_miss_log = float("-inf")
 

@@ -19,6 +19,7 @@ viewer_grace_seconds = 15.0    # 页面全关后等多久再停（刷新页面�
 model_reasoning_effort = "low"   # 推理强度：none/low/medium/high；空字符串表示不发送该参数
 model_max_tokens = 2560        # 画面判定单次生成上限；0 表示不限制
 model_draft_max_tokens = 10240  # 自然语言转规则的上限，要放宽——规则 JSON 很长，太小会被截断
+fault_notify_kinds = ["video_offline"]  # 哪些故障推微信；其余只落日志
 
 # ── 内网特定项：无默认值，用到对应能力时必须填写 ──────────────────
 camera_url = ""        # 例：rtsp://user:pass@camera.example.invalid:554/stream

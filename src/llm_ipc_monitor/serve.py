@@ -116,6 +116,7 @@ def build_runtime(config: MonitorConfig) -> Runtime:
             duration_seconds=duration_seconds,
             started_at=time.time(),
             reappear_seconds=config.reappear_seconds,
+            fault_notify_kinds=config.fault_notify_kinds,
             box_sink=box_sink,
         )
 

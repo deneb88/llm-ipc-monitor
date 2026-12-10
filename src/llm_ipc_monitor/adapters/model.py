@@ -78,6 +78,7 @@ class OpenAICompatModelClient:
         reasoning_effort: str = "",
         max_tokens: int = 0,
         draft_max_tokens: int = 1024,
+        attempts: int = 2,
         client: httpx.Client | None = None,
     ) -> None:
         self._base_url = base_url.rstrip("/")
@@ -86,6 +87,7 @@ class OpenAICompatModelClient:
         self._reasoning_effort = reasoning_effort
         self._max_tokens = max_tokens
         self._draft_max_tokens = draft_max_tokens
+        self._attempts = max(1, attempts)
         self._client = client or httpx.Client(timeout=timeout, trust_env=False)
 
     def _body(self, messages: list[dict[str, Any]], limit: int) -> dict[str, Any]:
@@ -137,27 +139,38 @@ class OpenAICompatModelClient:
         return _content_of(self._post(body))
 
     def _post(self, body: dict[str, Any]) -> dict[str, Any]:
-        try:
-            response = self._client.post(
-                f"{self._base_url}/chat/completions",
-                headers={"Authorization": f"Bearer {self._api_key}"},
-                json=body,
-            )
-        except httpx.TimeoutException as exc:
-            raise ModelError(f"模型调用超时：{exc}") from exc
-        except httpx.HTTPError as exc:
-            raise ModelError(f"模型调用失败：{exc}") from exc
+        last_error: Exception | None = None
+        for attempt in range(1, self._attempts + 1):
+            try:
+                response = self._client.post(
+                    f"{self._base_url}/chat/completions",
+                    headers={"Authorization": f"Bearer {self._api_key}"},
+                    json=body,
+                )
+            except (httpx.TimeoutException, httpx.TransportError) as exc:
+                last_error = exc
+                if attempt < self._attempts:
+                    LOG.emit(
+                        "model",
+                        f"模型调用第 {attempt} 次失败，重试（{exc}）",
+                        level="warn",
+                        attempt=attempt,
+                    )
+                    continue
+                raise ModelError(f"模型调用失败：{exc}") from exc
 
-        if response.status_code >= 400:
-            raise ModelError(f"模型服务返回 HTTP {response.status_code}")
+            if response.status_code >= 400:
+                raise ModelError(f"模型服务返回 HTTP {response.status_code}")
 
-        try:
-            payload = response.json()
-        except ValueError as exc:
-            raise ModelError(f"模型响应不是 JSON：{exc}") from exc
-        if not isinstance(payload, dict):
-            raise ModelError("模型响应不是对象")
-        return payload
+            try:
+                payload = response.json()
+            except ValueError as exc:
+                raise ModelError(f"模型响应不是 JSON：{exc}") from exc
+            if not isinstance(payload, dict):
+                raise ModelError("模型响应不是对象")
+            return payload
+
+        raise ModelError(f"模型调用失败：{last_error}")
 
 
 def _content_of(payload: dict[str, Any]) -> str:

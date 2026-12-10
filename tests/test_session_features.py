@@ -154,6 +154,9 @@ class Test故障分级:
         assert len(notifier.alerts) == 1
 
     def test_模型不可用时任务暂停(self) -> None:
+        from llm_ipc_monitor.logbus import LOG
+
+        LOG.clear()
         notifier = FakeNotifier()
 
         class BrokenModel:
@@ -170,7 +173,10 @@ class Test故障分级:
             storage=FakeStorage(),
         )
         assert monitor.run() == []
-        assert notifier.alerts[0].category is AlertCategory.FAULT
+        # 模型不可用只落日志，不推微信（瞬时问题，重试后多能自愈）
+        assert notifier.alerts == []
+        errors = [e for e in LOG.entries() if e.level == "error"]
+        assert any("model_unavailable" in e.message for e in errors), errors
 
     def test_模型恢复后自动续跑(self) -> None:
         notifier = FakeNotifier()

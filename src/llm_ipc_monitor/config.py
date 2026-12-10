@@ -44,6 +44,7 @@ class MonitorConfig(BaseModel):
     model_reasoning_effort: str = "low"
     model_max_tokens: int = Field(default=2560, ge=0)
     model_draft_max_tokens: int = Field(default=10240, ge=0)
+    fault_notify_kinds: list[str] = Field(default_factory=lambda: ["video_offline"])
 
     # 内网特定项：无默认值
     camera_url: str | None = None
