@@ -19,6 +19,7 @@ from fastapi.responses import FileResponse, PlainTextResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from the_watchman.adapters import VideoSource
+from the_watchman.adapters.storage import FileStorage
 from the_watchman.cameras import Camera, CameraStore, mask_url
 from the_watchman.config import WatchmanConfig
 from the_watchman.domain import Detection, Frame
@@ -48,6 +49,7 @@ class Runtime:
     cameras: CameraStore | None = None
     source_factory: Callable[[str], VideoSource] | None = None
     current_camera: str | None = None
+    storage: FileStorage | None = None
     boxes: list[dict[str, Any]] = field(default_factory=list)
     boxes_version: int = 0
     runner: SessionRunner | None = None
@@ -409,6 +411,21 @@ def create_app(runtime: Runtime) -> FastAPI:
                 for entry in entries
             ],
         }
+
+    @app.get("/api/events")
+    def list_events(limit: int = 50) -> dict[str, Any]:
+        if runtime.storage is None:
+            return {"events": []}
+        return {"events": runtime.storage.list_events(limit=max(1, min(limit, 200)))}
+
+    @app.get("/api/events/{event_id}/thumb")
+    def event_thumb(event_id: str) -> FileResponse:
+        if runtime.storage is None:
+            raise HTTPException(status_code=404, detail="未启用事件存储")
+        path = runtime.storage.frame_file(event_id)
+        if path is None:
+            raise HTTPException(status_code=404, detail="没有这张截图")
+        return FileResponse(path, media_type="image/jpeg")
 
     @app.get("/api/logs/download")
     def download_logs() -> PlainTextResponse:

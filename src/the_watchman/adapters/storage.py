@@ -67,3 +67,49 @@ class FileStorage:
             shutil.rmtree(directory)
             removed += 1
         return removed
+
+    def list_events(self, limit: int = 50) -> list[dict[str, object]]:
+        """按时间倒序列出最近的事件记录。"""
+        if not self._events.exists():
+            return []
+        entries: list[tuple[float, dict[str, object]]] = []
+        for directory in self._events.iterdir():
+            if not directory.is_dir():
+                continue
+            directory_ts = _parse_timestamp(directory.name)
+            if directory_ts is None:
+                continue
+            try:
+                payload = json.loads(
+                    (directory / "event.json").read_text(encoding="utf-8")
+                )
+            except (OSError, json.JSONDecodeError):
+                continue
+            record_ts = payload.get("timestamp")
+            timestamp = float(record_ts) if isinstance(record_ts, int | float) else directory_ts
+            entries.append(
+                (
+                    timestamp,
+                    {
+                        "id": directory.name,
+                        "timestamp": timestamp,
+                        "rule_name": payload.get("rule_name", ""),
+                        "confidence": payload.get("confidence", 0.0),
+                        "description": payload.get("description", ""),
+                        "has_thumb": (directory / "frame.bin").exists(),
+                    },
+                )
+            )
+        entries.sort(key=lambda item: item[0], reverse=True)
+        return [record for _, record in entries[:limit]]
+
+    def frame_file(self, event_id: str) -> Path | None:
+        """取某条事件的截图文件。event_id 来自 URL，必须防路径穿越。"""
+        if not event_id or "/" in event_id or "\\" in event_id or ".." in event_id:
+            return None
+        root = self._events.resolve()
+        directory = (self._events / event_id).resolve()
+        if not directory.is_relative_to(root) or not directory.is_dir():
+            return None
+        path = directory / "frame.bin"
+        return path if path.is_file() else None

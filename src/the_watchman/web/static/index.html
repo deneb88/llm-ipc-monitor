@@ -75,12 +75,28 @@
   .task button.danger:hover:not(:disabled) { background: #ef4444; }
   .task button.ghost { background: #2a2f38; }
   .task button.ghost:hover:not(:disabled) { background: #4b5563; }
-  #term { background: #0b0d10; border-top: 1px solid #2a2f38; display: flex; flex-direction: column; min-height: 0; }
+  #bottom { display: grid; grid-template-columns: 1fr 1fr; min-height: 0; border-top: 1px solid #2a2f38; }
+  #term { background: #0b0d10; display: flex; flex-direction: column; min-height: 0; min-width: 0;
+          border-right: 1px solid #2a2f38; }
+  #events { background: #0f1116; display: flex; flex-direction: column; min-height: 0; min-width: 0; }
   #term header { display: flex; align-items: center; gap: 10px; padding: 6px 12px; border-bottom: 1px solid #1e2229;
                  font-size: 12px; color: #8b93a1; }
   #term header button { margin: 0; padding: 2px 10px; font-size: 12px; background: #2a2f38; }
   #termBody { flex: 1; overflow-y: auto; padding: 8px 12px; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
               font-size: 12px; line-height: 1.55; white-space: pre-wrap; word-break: break-all; }
+  #events header { display: flex; align-items: center; gap: 10px; padding: 6px 12px; border-bottom: 1px solid #1e2229;
+                   font-size: 12px; color: #8b93a1; }
+  #events header button { margin: 0; padding: 2px 10px; font-size: 12px; background: #2a2f38; }
+  #eventBody { flex: 1; overflow-y: auto; padding: 6px; }
+  .event { display: flex; gap: 10px; padding: 6px; border-radius: 6px; align-items: center; }
+  .event:hover { background: #171b22; }
+  .event img { width: 96px; height: 54px; object-fit: cover; border-radius: 4px; background: #000; flex: none; }
+  .event .noimg { width: 96px; height: 54px; border-radius: 4px; background: #1f2937; flex: none;
+                  display: flex; align-items: center; justify-content: center; font-size: 11px; color: #6b7280; }
+  .event .info { flex: 1; min-width: 0; }
+  .event .name { font-size: 13px; color: #e6e8eb; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .event .meta { font-size: 11px; color: #8b93a1; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .event .meta .conf { color: #93c5fd; }
   .ln { display: block; }
   .ln .t { color: #8b93a1; font-variant-numeric: tabular-nums; }
   .ln .s { color: #6ea8fe; }
@@ -191,6 +207,7 @@
   </aside>
 </main>
 
+<section id="bottom">
 <section id="term">
   <header>
     <span>运行日志</span>
@@ -200,6 +217,16 @@
     <button class="ghost" id="termClear" type="button">清空</button>
   </header>
   <div id="termBody"></div>
+</section>
+
+<section id="events">
+  <header>
+    <span>事件记录</span>
+    <span id="eventCount" class="muted">0 条</span>
+    <button class="ghost" id="eventRefresh" type="button">刷新</button>
+  </header>
+  <div id="eventBody"></div>
+</section>
 </section>
 </div>
 
@@ -734,6 +761,68 @@ function connectPresence() {
   socket.onclose = () => setTimeout(connectPresence, 2000);
 }
 connectPresence();
+
+/* ── 事件记录流 ─────────────────────────────────────── */
+
+async function loadEvents() {
+  const body = document.getElementById('eventBody');
+  let events = [];
+  try {
+    events = (await api('/api/events?limit=50')).events;
+  } catch (error) {
+    body.textContent = '事件列表获取失败：' + error.message;
+    return;
+  }
+  document.getElementById('eventCount').textContent = numberFormat.format(events.length) + ' 条';
+  if (!events.length) {
+    body.textContent = '还没有检测到事件';
+    body.className = 'muted';
+    return;
+  }
+  body.className = '';
+  const fragment = document.createDocumentFragment();
+  for (const event of events) {
+    const row = document.createElement('div');
+    row.className = 'event';
+
+    if (event.has_thumb) {
+      const img = document.createElement('img');
+      img.src = '/api/events/' + encodeURIComponent(event.id) + '/thumb';
+      img.alt = event.rule_name + ' 的截图';
+      img.loading = 'lazy';
+      img.width = 96;
+      img.height = 54;
+      row.appendChild(img);
+    } else {
+      const placeholder = document.createElement('div');
+      placeholder.className = 'noimg';
+      placeholder.textContent = '无图';
+      row.appendChild(placeholder);
+    }
+
+    const info = document.createElement('div');
+    info.className = 'info';
+    const name = document.createElement('div');
+    name.className = 'name';
+    name.textContent = event.rule_name || '未知任务';
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    const when = timeFormat.format(event.timestamp * 1000);
+    const conf = document.createElement('span');
+    conf.className = 'conf';
+    conf.textContent = '置信度 ' + Number(event.confidence).toFixed(2);
+    meta.append(when + ' · ', conf);
+    info.append(name, meta);
+    row.appendChild(info);
+
+    fragment.appendChild(row);
+  }
+  body.textContent = '';
+  body.appendChild(fragment);
+}
+loadEvents();
+setInterval(loadEvents, 5000);
+document.getElementById('eventRefresh').addEventListener('click', loadEvents);
 </script>
 </body>
 </html>

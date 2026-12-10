@@ -90,6 +90,7 @@ def build_runtime(config: WatchmanConfig) -> Runtime:
     hub = FrameHub(source)
     store = TaskStore(config.storage_path / "tasks.json")
     store.mark_restart()
+    storage = FileStorage(config.storage_path, config.retention_days)
 
     def drafter(kind: str) -> RuleDrafter:
         return RuleDrafter(_model_client(config), kind=kind)  # type: ignore[arg-type]
@@ -108,7 +109,7 @@ def build_runtime(config: WatchmanConfig) -> Runtime:
             ),
             model=_model_client(config),
             notifier=_notifier(config),
-            storage=FileStorage(config.storage_path, config.retention_days),
+            storage=storage,
             duration_seconds=duration_seconds,
             started_at=time.time(),
             reappear_seconds=config.reappear_seconds,
@@ -124,6 +125,7 @@ def build_runtime(config: WatchmanConfig) -> Runtime:
         cameras=cameras,
         source_factory=RtspVideoSource,
         current_camera=current,
+        storage=storage,
     )
 
 
