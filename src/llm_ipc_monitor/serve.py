@@ -14,6 +14,7 @@ from llm_ipc_monitor.adapters import (
     HttpPutImageHost,
     ImageHost,
     ImageNotifier,
+    ModelClient,
     Notifier,
     OpenAICompatModelClient,
     ServerChanNotifier,
@@ -85,6 +86,19 @@ def _notifier(config: MonitorConfig) -> Notifier:
     return ImageNotifier(inner, host, crop=config.crop_before_send)
 
 
+def _reviewer(config: MonitorConfig) -> ModelClient | None:
+    if not config.review_enabled:
+        return None
+    return OpenAICompatModelClient(
+        base_url=config.require_text("review_model_base_url"),
+        api_key=config.require_secret("review_model_api_key"),
+        model=config.require_text("review_model_name"),
+        reasoning_effort=config.model_reasoning_effort,
+        max_tokens=config.model_max_tokens,
+        timeout=config.model_timeout_seconds,
+    )
+
+
 def build_runtime(config: MonitorConfig) -> Runtime:
     cameras = CameraStore(config.storage_path.parent / "cameras.toml")
 
@@ -129,6 +143,9 @@ def build_runtime(config: MonitorConfig) -> Runtime:
             reappear_seconds=config.reappear_seconds,
             fault_notify_kinds=config.fault_notify_kinds,
             templates=config.notify_templates(),
+            reviewer=_reviewer(config),
+            review_min_confidence=config.review_min_confidence,
+            review_on_failure=config.review_on_failure,
             box_sink=box_sink,
         )
 

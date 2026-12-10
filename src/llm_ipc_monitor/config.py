@@ -62,6 +62,12 @@ class MonitorConfig(BaseModel):
     video_target_fps: float = Field(default=10.0, ge=0)
     model_timeout_seconds: float = Field(default=60.0, gt=0)
 
+    # 二次复核：第一个模型判定成立后，再让第二个模型独立判断一次，
+    # 两个都认为成立才真的产生事件。
+    review_enabled: bool = False
+    review_min_confidence: float = Field(default=0.0, ge=0.0, le=1.0)
+    review_on_failure: str = "reject"
+
     # 内网特定项：无默认值
     camera_url: str | None = None
     model_base_url: str | None = None
@@ -75,6 +81,9 @@ class MonitorConfig(BaseModel):
     oss_region: str | None = None
     oss_bucket: str | None = None
     notifier_sendkey: SecretStr | None = None
+    review_model_base_url: str | None = None
+    review_model_api_key: SecretStr | None = None
+    review_model_name: str | None = None
 
     def require(self, field: str) -> str | SecretStr:
         value: str | SecretStr | None = getattr(self, field)

@@ -20,6 +20,13 @@ model_max_tokens = 2560           # 画面判定单次生成上限；0 表示不
 model_draft_max_tokens = 10240    # 自然语言转规则的上限，要放宽——规则 JSON 很长
 model_timeout_seconds = 60.0      # 单次调用超时；超时会重试一次
 
+# ── 二次复核 ──────────────────────────────────────────────────
+# 第一个模型判定成立后，再让第二个模型独立判一次；两个都成立才真的触发。
+# 只在事件候选成立时调用（边沿 + 冷却已把频率压低），不会每帧都调。
+review_enabled = false            # 打开后必须填下面前三项
+review_min_confidence = 0.0       # 复核模型自报置信度低于此值算否决
+review_on_failure = "reject"      # 复核模型故障时：reject 否决 / accept 放行
+
 # ── 通知 ──────────────────────────────────────────────────────
 notifier_kind = "serverchan"      # 渠道类型；一期只实现 serverchan
 notifier_endpoint = "https://sctapi.ftqq.com"  # Server酱³ 填 https://sctapi.ft07.com
@@ -52,3 +59,6 @@ oss_access_key_secret = ""
 oss_region = ""             # 例：cn-shanghai
 oss_bucket = ""
 notifier_sendkey = ""  # 通知渠道凭据
+review_model_base_url = ""   # 复核模型的 OpenAI 兼容地址
+review_model_api_key = ""
+review_model_name = ""
