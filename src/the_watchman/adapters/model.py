@@ -45,7 +45,10 @@ def _parse(content: str) -> ModelReply:
     try:
         payload: Any = json.loads(text)
     except json.JSONDecodeError as exc:
-        raise ModelError(f"模型返回的内容无法解析为 JSON：{text[:200]}") from exc
+        hint = ""
+        if "Unterminated" in str(exc):
+            hint = "（输出被 max_tokens 截断，调大对应上限）"
+        raise ModelError(f"模型返回的内容无法解析为 JSON{hint}：{text[:200]}") from exc
     if not isinstance(payload, dict):
         raise ModelError("模型返回的 JSON 不是对象")
     missing = {"matched", "confidence", "description"} - payload.keys()
@@ -74,6 +77,7 @@ class OpenAICompatModelClient:
         timeout: float = 60.0,
         reasoning_effort: str = "",
         max_tokens: int = 0,
+        draft_max_tokens: int = 1024,
         client: httpx.Client | None = None,
     ) -> None:
         self._base_url = base_url.rstrip("/")
@@ -81,14 +85,15 @@ class OpenAICompatModelClient:
         self._model = model
         self._reasoning_effort = reasoning_effort
         self._max_tokens = max_tokens
+        self._draft_max_tokens = draft_max_tokens
         self._client = client or httpx.Client(timeout=timeout, trust_env=False)
 
-    def _body(self, messages: list[dict[str, Any]]) -> dict[str, Any]:
+    def _body(self, messages: list[dict[str, Any]], limit: int) -> dict[str, Any]:
         body: dict[str, Any] = {"model": self._model, "messages": messages}
         if self._reasoning_effort:
             body["reasoning_effort"] = self._reasoning_effort
-        if self._max_tokens:
-            body["max_tokens"] = self._max_tokens
+        if limit:
+            body["max_tokens"] = limit
         return body
 
     def judge(self, frames: Sequence[Frame], prompt: str) -> ModelReply:
@@ -100,7 +105,8 @@ class OpenAICompatModelClient:
             [
                 {"role": "system", "content": SYSTEM_PROMPT},
                 {"role": "user", "content": content},
-            ]
+            ],
+            limit=self._max_tokens,
         )
         LOG.emit("model", f"送 {len(frames)} 帧给模型判定：{prompt}", frames=len(frames))
         started = time.perf_counter()
@@ -119,11 +125,14 @@ class OpenAICompatModelClient:
         return reply
 
     def complete(self, system: str, user: str) -> str:
+        """文本补全（自然语言转规则）。这条链路要输出很长的中文 prompt，
+        用的上限比画面判定宽松得多，否则 JSON 会被截断。"""
         body = self._body(
             [
                 {"role": "system", "content": system},
                 {"role": "user", "content": user},
-            ]
+            ],
+            limit=self._draft_max_tokens,
         )
         return _content_of(self._post(body))
 

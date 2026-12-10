@@ -20,6 +20,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 from the_watchman.adapters import VideoSource
 from the_watchman.adapters.storage import FileStorage
+from the_watchman.adapters.model import ModelError
 from the_watchman.cameras import Camera, CameraStore, mask_url
 from the_watchman.config import WatchmanConfig
 from the_watchman.domain import Detection, Frame
@@ -257,14 +258,19 @@ def create_app(runtime: Runtime) -> FastAPI:
         if request.kind not in {"object", "situation"}:
             raise HTTPException(status_code=400, detail="监测类型必须是 object 或 situation")
 
-        draft: Draft = runtime.drafter(request.kind).draft(request.description)
+        try:
+            draft: Draft = runtime.drafter(request.kind).draft(request.description)
+        except ModelError as exc:
+            LOG.emit("task", f"解析需求失败：{exc}", level="error")
+            raise HTTPException(
+                status_code=502, detail=f"模型没有给出可用的规则：{exc}"
+            ) from exc
         if draft.rule is None:
             return {
                 "created": False,
                 "reason": draft.rejection_reason,
                 "alternatives": draft.alternatives,
             }
-
         task = Task(
             id=uuid4().hex,
             rule=draft.rule,

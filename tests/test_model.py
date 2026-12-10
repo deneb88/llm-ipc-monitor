@@ -248,18 +248,52 @@ class Test生成参数:
         client.judge(frames(1), PROMPT)
         assert "max_tokens" not in json.loads(captured[0].content)
 
-    def test_文本补全也带参数(self) -> None:
-        client, captured = self._client(reasoning_effort="none", max_tokens=64)
+    def test_文本补全用更宽松的上限(self) -> None:
+        """规则 JSON 很长，判定用的上限套到这边会把输出截断。"""
+        captured: list[httpx.Request] = []
 
         def handle(request: httpx.Request) -> httpx.Response:
             captured.append(request)
             return reply("ok")
 
-        client._client = httpx.Client(transport=httpx.MockTransport(handle), trust_env=False)
+        client = OpenAICompatModelClient(
+            base_url="http://model.example.invalid/v1",
+            api_key="k",
+            model="m",
+            reasoning_effort="none",
+            max_tokens=64,
+            draft_max_tokens=4096,
+            client=httpx.Client(transport=httpx.MockTransport(handle), trust_env=False),
+        )
         client.complete("sys", "user")
         body = json.loads(captured[0].content)
         assert body["reasoning_effort"] == "none"
-        assert body["max_tokens"] == 64
+        assert body["max_tokens"] == 4096
+
+    def test_判定仍用较小的上限(self) -> None:
+        captured: list[httpx.Request] = []
+
+        def handle(request: httpx.Request) -> httpx.Response:
+            captured.append(request)
+            return reply('{"matched": true, "confidence": 0.9, "description": "x"}')
+
+        client = OpenAICompatModelClient(
+            base_url="http://model.example.invalid/v1",
+            api_key="k",
+            model="m",
+            max_tokens=2560,
+            draft_max_tokens=10240,
+            client=httpx.Client(transport=httpx.MockTransport(handle), trust_env=False),
+        )
+        client.judge(frames(1), PROMPT)
+        assert json.loads(captured[0].content)["max_tokens"] == 2560
+
+    def test_默认上限足够宽松(self) -> None:
+        from the_watchman.config import WatchmanConfig
+
+        config = WatchmanConfig()
+        assert config.model_draft_max_tokens >= 10000
+        assert config.model_max_tokens >= 2000
 
 
 class Test耗时日志:

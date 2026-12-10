@@ -44,6 +44,7 @@ def _model_client(config: WatchmanConfig) -> OpenAICompatModelClient:
         model=config.require_text("model_name"),
         reasoning_effort=config.model_reasoning_effort,
         max_tokens=config.model_max_tokens,
+        draft_max_tokens=config.model_draft_max_tokens,
     )
 
 

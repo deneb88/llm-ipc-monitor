@@ -42,7 +42,8 @@ class WatchmanConfig(BaseModel):
     stop_when_no_viewer: bool = True
     viewer_grace_seconds: float = Field(default=15.0, gt=0)
     model_reasoning_effort: str = "low"
-    model_max_tokens: int = Field(default=256, ge=0)
+    model_max_tokens: int = Field(default=2560, ge=0)
+    model_draft_max_tokens: int = Field(default=10240, ge=0)
 
     # 内网特定项：无默认值
     camera_url: str | None = None

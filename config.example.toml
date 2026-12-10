@@ -17,7 +17,8 @@ oss_presign_expires = 86400     # OSS 预签名链接有效期（秒）
 stop_when_no_viewer = true     # 所有页面关闭后自动停止监测
 viewer_grace_seconds = 15.0    # 页面全关后等多久再停（刷新页面不会误停）
 model_reasoning_effort = "low"   # 推理强度：none/low/medium/high；空字符串表示不发送该参数
-model_max_tokens = 256         # 单次生成上限；0 表示不限制
+model_max_tokens = 2560        # 画面判定单次生成上限；0 表示不限制
+model_draft_max_tokens = 10240  # 自然语言转规则的上限，要放宽——规则 JSON 很长，太小会被截断
 
 # ── 内网特定项：无默认值，用到对应能力时必须填写 ──────────────────
 camera_url = ""        # 例：rtsp://user:pass@camera.example.invalid:554/stream
