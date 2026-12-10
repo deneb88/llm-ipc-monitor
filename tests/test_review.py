@@ -122,8 +122,8 @@ class Test复核否决:
     def test_否决写日志(self) -> None:
         LOG.clear()
         session(reviewer=ScriptedReviewer(matched=False)).tick(Frame(data=b"", timestamp=0.0))
-        warns = [e for e in LOG.entries() if e.level == "warn"]
-        assert any("二次复核否决" in e.message for e in warns), warns
+        entries = [e for e in LOG.entries() if e.source == "review"]
+        assert any("否决" in e.message for e in entries), entries
 
     def test_否决后冷却期内部反复调复核(self) -> None:
         """目标一直在场时，否决会消耗这次冷却，不会把复核模型打成刷屏。"""

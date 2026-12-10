@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 
 from llm_ipc_monitor.adapters import Detector, ModelClient, Notifier, Storage, VideoSource
 from llm_ipc_monitor.adapters.model import ModelError
@@ -142,6 +143,7 @@ class MonitorSession:
         if not self._review(event):
             return None
 
+        event = self._with_boxes(event)
         self._storage_save(event)
         self._notify(event)
         LOG.emit(
@@ -165,7 +167,7 @@ class MonitorSession:
         try:
             reply = self._reviewer.judge([event.frame], self._rule.prompt)
         except ModelError as exc:
-            LOG.emit("session", f"复核模型调用失败：{exc}", level="error")
+            LOG.emit("review", f"复核模型调用失败：{exc}", level="error")
             self._faults.report(
                 FaultKind.MODEL_UNAVAILABLE, f"复核模型：{exc}", event.timestamp
             )
@@ -173,14 +175,35 @@ class MonitorSession:
 
         confirmed = reply.matched and reply.confidence >= self._review_min_confidence
         LOG.emit(
-            "session",
-            f"二次复核{'通过' if confirmed else '否决'}："
+            "review",
+            f"{'通过' if confirmed else '否决'}："
             f"置信度 {reply.confidence:.2f}，{reply.description}",
-            level="info" if confirmed else "warn",
+            level="warn" if confirmed else "error",
             confidence=round(reply.confidence, 2),
             confirmed=confirmed,
         )
         return confirmed
+
+    def _with_boxes(self, event: Event) -> Event:
+        """语义判断没有检测框。若规则带 box_query，就在事件这一帧上补一次检测，
+        让通知截图能框出主体。只在事件成立时跑一次，代价可忽略。"""
+        if self._rule.kind != "situation" or not self._rule.box_query:
+            return event
+        if event.frame is None:
+            return event
+        try:
+            found = self._detector.detect(event.frame, self._rule.box_query)
+        except Exception as exc:  # noqa: BLE001
+            LOG.emit("session", f"为语义事件补画检测框失败：{exc}", level="warn")
+            return event
+        if not found:
+            return event
+        LOG.emit(
+            "session",
+            f"语义事件补画 {len(found)} 个检测框（{self._rule.box_query}）",
+            boxes=len(found),
+        )
+        return replace(event, boxes=tuple(item.box for item in found))
 
     def _storage_save(self, event: Event) -> None:
         """落盘失败不能中断监测——事件丢了是遗憾，监测停了是事故。"""

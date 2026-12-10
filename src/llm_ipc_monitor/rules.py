@@ -23,6 +23,7 @@ class Rule(BaseModel):
     name: str
     kind: Literal["object", "situation"]
     prompt: str
+    box_query: str = ""
     min_confidence: float = Field(default=0.5, ge=0.0, le=1.0)
     dwell_seconds: float = Field(default=0.0, ge=0.0)
     cooldown_seconds: float = Field(default=300.0, gt=0)

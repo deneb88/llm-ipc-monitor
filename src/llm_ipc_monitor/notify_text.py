@@ -7,10 +7,19 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 
 from llm_ipc_monitor.domain import Event
 
-__all__ = ["NotifyTemplates", "one_line"]
+__all__ = ["NotifyTemplates", "format_time", "one_line"]
+
+
+def format_time(timestamp: float) -> str:
+    """通知里给人看的时间，不用裸时间戳。"""
+    try:
+        return datetime.fromtimestamp(timestamp).strftime("%Y-%m-%d %H:%M:%S")
+    except (OverflowError, OSError, ValueError):
+        return str(timestamp)
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,7 +43,8 @@ class NotifyTemplates:
 
     def render_event_body(self, event: Event) -> str:
         return self.event_body.format(
-            time=event.timestamp,
+            time=format_time(event.timestamp),
+            timestamp=event.timestamp,
             rule_name=event.rule_name,
             confidence=f"{event.confidence:.2f}",
             description=event.description,

@@ -50,15 +50,17 @@ class Test具象监测用英文查询:
 
 
 class Test语义判断用中文:
-    def test_提示词不要求英文(self) -> None:
-        client = ScriptedClient(supported_reply())
-        RuleDrafter(client, kind="situation").draft("婴儿是否有危险姿势")
-        assert "英文" not in client.system
-
-    def test_提示词说明用中文描述情形(self) -> None:
+    def test_情形描述用中文(self) -> None:
         client = ScriptedClient(supported_reply())
         RuleDrafter(client, kind="situation").draft("婴儿是否有危险姿势")
         assert "中文" in client.system
+
+    def test_框查询词要求英文(self) -> None:
+        """box_query 是给开放词表检测器用的，必须英文；情形描述本身仍是中文。"""
+        client = ScriptedClient(supported_reply())
+        RuleDrafter(client, kind="situation").draft("婴儿是否有危险姿势")
+        assert "box_query" in client.system
+        assert "英文" in client.system
 
 
 class Test两种类型互不串味:
