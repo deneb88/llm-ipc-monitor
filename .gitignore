@@ -1,0 +1,23 @@
+# 真实配置与凭据
+config.toml
+cameras.toml
+.env
+.env.local
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+
+# 运行产物
+.scratch/
+*.log
+data/
+
+# 模型权重与探针脚本（体积大或会触发真实外部调用）
+*.pt
+*.onnx
+probe_*.py

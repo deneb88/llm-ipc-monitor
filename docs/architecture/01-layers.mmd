@@ -1,0 +1,98 @@
+flowchart TB
+  subgraph ENTRY["入口"]
+    serve["serve.py<br/>装配依赖 · 启动 uvicorn"]
+    demo["demo.py<br/>全假实现演示链路"]
+  end
+
+  subgraph WEB["Web 层"]
+    app["web/app.py<br/>FastAPI · REST · WebSocket · MJPEG"]
+    static["static/index.html<br/>单页界面"]
+  end
+
+  subgraph ORCH["编排层"]
+    runner["runner.py<br/>后台线程把帧喂给会话"]
+    hub["hub.py<br/>FrameHub 帧分发 + 源切换"]
+  end
+
+  subgraph CORE["核心逻辑 · 纯函数与状态机，可脱离外部依赖测试"]
+    session["session.py<br/>监测会话"]
+    rules["rules.py<br/>单帧判定 + 停留时长"]
+    events["events.py<br/>边沿触发 / 冷却 / 目标重现"]
+    stats["stats.py<br/>命中统计与失效判定"]
+    faults["faults.py<br/>故障分级与去重"]
+  end
+
+  subgraph ADAPT["适配器层 · 对外部世界唯一的接触面"]
+    protocols["protocols.py<br/>5 个协议"]
+    rtsp["rtsp.py<br/>RTSP 视频源"]
+    detector["detector.py<br/>YOLO-World 检测"]
+    model["model.py<br/>OpenAI 兼容模型"]
+    notifier["serverchan.py<br/>Server酱"]
+    imagehost["imagehost.py / oss.py<br/>图床"]
+    storage["storage.py<br/>事件落盘"]
+    fakes["fakes.py<br/>测试替身"]
+  end
+
+  subgraph SUPPORT["支撑"]
+    domain["domain.py<br/>纯数据：帧/检测/判定/事件/告警"]
+    config["config.py<br/>配置 schema"]
+    cameras["cameras.py<br/>摄像头清单"]
+    tasks["tasks.py<br/>任务持久化"]
+    nl["nl.py<br/>自然语言 → 规则"]
+    logbus["logbus.py<br/>日志总线"]
+    crop["crop.py<br/>裁剪 / 画框"]
+    netaddr["netaddr.py<br/>内外网地址判定"]
+  end
+
+  serve --> app
+  serve --> hub
+  serve --> config
+  serve --> cameras
+  serve --> tasks
+  app --> static
+  app --> session
+  app --> nl
+  app --> tasks
+  app --> cameras
+  runner --> hub
+  runner --> session
+  hub --> rtsp
+  session --> rules
+  session --> events
+  session --> stats
+  session --> faults
+  session --> detector
+  session --> model
+  session --> notifier
+  session --> storage
+  notifier --> imagehost
+  nl --> model
+  nl --> rules
+  tasks --> rules
+  rtsp --> domain
+  detector --> domain
+  model --> domain
+  notifier --> domain
+  storage --> domain
+  rules --> domain
+  events --> domain
+  faults --> notifier
+  session --> logbus
+  detector --> logbus
+  model --> logbus
+  hub --> logbus
+  serve --> netaddr
+  app --> netaddr
+  app --> logbus
+  notifier --> crop
+  demo --> session
+  demo --> fakes
+  protocols --> domain
+  fakes --> domain
+
+  classDef core fill:#1e3a8a,stroke:#3b82f6,color:#dbeafe
+  classDef adapt fill:#14532d,stroke:#22c55e,color:#dcfce7
+  classDef support fill:#374151,stroke:#6b7280,color:#e5e7eb
+  class session,rules,events,stats,faults core
+  class protocols,rtsp,detector,model,notifier,imagehost,storage,fakes adapt
+  class domain,config,cameras,tasks,nl,logbus,crop,netaddr support

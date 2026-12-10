@@ -1,0 +1,52 @@
+flowchart LR
+  subgraph CLIENT["访问端"]
+    browser["浏览器 PC / 手机<br/>无访问控制"]
+  end
+
+  subgraph HOST["Windows 主机 · 防火墙已放行内网网段"]
+    svc["the-watchman 服务<br/>uvicorn :8000"]
+    det["YOLO-World 检测<br/>CPU · 约 82ms/帧"]
+    disk[("本地磁盘<br/>tasks.json · cameras.toml · data/events")]
+  end
+
+  subgraph LAN["内网设备"]
+    cam93["海康 .93<br/>子码流 640x360 HEVC"]
+    cam70["TP-LINK .70<br/>子码流 640x480 H265"]
+    wsl["WSL: hikvision_event_service<br/>每 1s ISAPI 抓主码流快照"]
+  end
+
+  subgraph GPUHOST["同一台主机的 GPU"]
+    gpu["Tesla V100 16GB<br/>已占 15.6GB"]
+    model["Strata 模型服务 127.0.0.1:8091<br/>qwen4-35b · 支持图片输入"]
+    gpu --- model
+  end
+
+  subgraph CLOUD["公网"]
+    oss["阿里云 OSS cn-shanghai<br/>私有桶 + 预签名链接"]
+    sct["Server酱 sctapi.ftqq.com"]
+    wechat["微信"]
+  end
+
+  browser -->|"HTTP / WebSocket / MJPEG"| svc
+  svc -->|"RTSP 拉流"| cam93
+  svc -.->|"可切换"| cam70
+  svc --> det
+  svc --> disk
+  svc -->|"OpenAI 兼容 /v1"| model
+  svc -->|"签名上传"| oss
+  oss -->|"预签名 URL 取图"| sct
+  svc -->|"POST 通知"| sct
+  sct --> wechat
+  wsl -->|"ISAPI 抓图 · 每秒一次"| cam93
+
+  note1["已知约束：摄像机编码器被 ISAPI 抓图抢占，<br/>会产出损坏帧，导致周期性解码失败"]
+  cam93 --- note1
+
+  classDef ext fill:#7c2d12,stroke:#f97316,color:#ffedd5
+  classDef host fill:#1e3a8a,stroke:#3b82f6,color:#dbeafe
+  classDef dev fill:#14532d,stroke:#22c55e,color:#dcfce7
+  classDef warn fill:#78350f,stroke:#fbbf24,color:#fef3c7
+  class oss,sct,wechat ext
+  class svc,det,disk,model,gpu host
+  class cam93,cam70,wsl dev
+  class note1 warn

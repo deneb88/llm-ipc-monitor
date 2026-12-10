@@ -1,0 +1,32 @@
+# the-watchman 配置模板
+# 复制为 config.toml 后填写。config.toml 已被 .gitignore 忽略，不要提交。
+
+# ── 通用项：可保持默认 ──────────────────────────────────────────
+poll_interval_seconds = 10.0      # 语义判断分支的轮询间隔（秒）
+cooldown_seconds = 300.0          # 同一目标的冷却时长（秒）
+reappear_seconds = 10.0           # 目标消失多久后再出现才算新事件（秒）
+retention_days = 30               # 事件与截图保留天数
+monitor_duration_seconds = 3600.0 # 单次监测时长上限（秒）
+storage_path = ""                 # 留空则使用系统临时目录；长期保留请改成自己的路径
+crop_before_send = false          # 送图给模型前是否只发裁剪小图
+notifier_endpoint = "https://sctapi.ftqq.com"  # 通知服务地址；Server酱³ 填 https://sctapi.ft07.com
+detector_device = "cpu"         # 检测器运行设备；本机有 GPU 时可填 cuda:0
+image_host_kind = "http_put"    # 图床类型：http_put 或 aliyun_oss
+oss_prefix = ""                 # OSS 对象前缀
+oss_presign_expires = 86400     # OSS 预签名链接有效期（秒）
+stop_when_no_viewer = true     # 所有页面关闭后自动停止监测
+viewer_grace_seconds = 15.0    # 页面全关后等多久再停（刷新页面不会误停）
+
+# ── 内网特定项：无默认值，用到对应能力时必须填写 ──────────────────
+camera_url = ""        # 例：rtsp://user:pass@camera.example.invalid:554/stream
+model_base_url = ""    # 例：http://model.example.invalid:8091/v1
+model_api_key = ""
+model_name = ""        # 例：模型服务里实际加载的模型名
+detector_weights = ""  # 开放词表检测器权重路径（YOLO-World）
+image_host_url = ""    # 私有图床地址，必须是你自己控制的存储，不要用公开图床
+image_host_token = ""
+oss_access_key_id = ""      # image_host_kind = "aliyun_oss" 时填写
+oss_access_key_secret = ""
+oss_region = ""             # 例：cn-shanghai
+oss_bucket = ""
+notifier_sendkey = ""  # 通知渠道凭据

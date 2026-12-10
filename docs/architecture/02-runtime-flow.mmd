@@ -1,0 +1,53 @@
+sequenceDiagram
+  autonumber
+  participant CAM as 摄像头 RTSP
+  participant HUB as FrameHub<br/>(后台线程)
+  participant RUN as SessionRunner<br/>(后台线程)
+  participant SES as MonitorSession
+  participant DET as 检测器 / 模型
+  participant EVT as EventGenerator
+  participant STO as 存储
+  participant IMG as 图床 OSS
+  participant NOT as Server酱
+  participant WS as 浏览器
+
+  rect rgb(30,58,138)
+  note over CAM,HUB: 取帧：一条流，两个消费方
+  CAM->>HUB: H.265 码流解码 → JPEG 帧
+  HUB-->>WS: /video.mjpg 推流（MJPEG）
+  HUB-->>RUN: 订阅队列（丢旧帧，只留最新）
+  end
+
+  rect rgb(20,83,45)
+  note over RUN,SES: 判定：每帧一次 tick
+  RUN->>SES: tick(frame)
+  alt 具象监测
+    SES->>DET: detect(frame, 英文查询)
+    DET-->>SES: 检测框 + 置信度 + 跟踪 ID
+    SES-->>WS: /ws/boxes 当前帧快照 → Canvas 画框
+  else 语义判断
+    SES->>DET: judge(多帧窗口, 提示词)
+    DET-->>SES: matched / confidence / 描述
+  end
+  SES->>SES: 置信度门槛 → 停留时长过滤
+  end
+
+  rect rgb(124,45,18)
+  note over SES,NOT: 事件：边沿触发 + 冷却 + 重现
+  SES->>EVT: consider(verdict, frame)
+  alt 边沿成立且不在冷却期
+    EVT-->>SES: Event
+    SES->>STO: 落盘 event.json + frame.bin
+    SES->>IMG: 整幅画面 + 检测框 → 上传
+    IMG-->>SES: 预签名链接
+    SES->>NOT: 标题 + 正文 + 图片链接
+    NOT-->>WS: 微信收到通知
+  else 持续在场 / 冷却期内
+    EVT-->>SES: 抑制，不产生事件
+  end
+  end
+
+  rect rgb(55,65,81)
+  note over SES,WS: 旁路：过程可观测
+  SES-->>WS: 日志总线 → /ws/logs → 终端面板
+  end
