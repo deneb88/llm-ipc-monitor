@@ -129,7 +129,8 @@ class Test瞬时失败重试:
             client.complete("s", "u")
         assert any("重试" in e.message for e in LOG.entries())
 
-    def test_解析失败不重试(self) -> None:
+    def test_解析失败会重试一次(self) -> None:
+        """模型偶发返回空内容或半截 JSON，重试一次通常能拿到正常输出。"""
         calls = {"n": 0}
 
         def handler(request: httpx.Request) -> httpx.Response:
@@ -140,7 +141,44 @@ class Test瞬时失败重试:
         frames = [Frame(data=b"x", timestamp=0.0)]
         with pytest.raises(ModelError):
             client.judge(frames, "p")
-        assert calls["n"] == 1
+        assert calls["n"] == 2
+
+    def test_重试成功后返回结果(self) -> None:
+        calls = {"n": 0}
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            calls["n"] += 1
+            if calls["n"] == 1:
+                return httpx.Response(200, json={"choices": [{"message": {"content": ""}}]})
+            return httpx.Response(
+                200,
+                json={"choices": [{"message": {"content": '{"matched": true, "confidence": 0.9, "description": "x"}'}}]},
+            )
+
+        client = self._client(handler)
+        reply = client.judge([Frame(data=b"x", timestamp=0.0)], "p")
+        assert reply.matched is True
+        assert calls["n"] == 2
+
+    def test_错误信息带诊断(self) -> None:
+        calls = {"n": 0}
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            calls["n"] += 1
+            return httpx.Response(
+                200,
+                json={
+                    "choices": [{"message": {"content": ""}, "finish_reason": "length"}],
+                    "usage": {"completion_tokens": 2560, "completion_tokens_details": {"reasoning_tokens": 2560}},
+                },
+            )
+
+        client = self._client(handler)
+        with pytest.raises(ModelError) as excinfo:
+            client.judge([Frame(data=b"x", timestamp=0.0)], "p")
+        message = str(excinfo.value)
+        assert "finish=length" in message
+        assert "max_tokens" in message
 
     def test_HTTP错误不重试(self) -> None:
         calls = {"n": 0}

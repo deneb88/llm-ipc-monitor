@@ -124,20 +124,38 @@ class OpenAICompatModelClient:
             limit=self._max_tokens,
         )
         LOG.emit("model", f"送 {len(frames)} 帧给模型判定：{prompt}", frames=len(frames))
-        started = time.perf_counter()
-        payload = self._post(body)
-        elapsed_ms = (time.perf_counter() - started) * 1000
-        reply = _parse(_content_of(payload))
-        usage = _usage_of(payload)
-        LOG.emit(
-            "model",
-            f"模型回复 matched={reply.matched} 置信度 {reply.confidence:.2f} "
-            f"（{elapsed_ms:.0f} ms，{usage}）：{reply.description}",
-            matched=reply.matched,
-            confidence=round(reply.confidence, 2),
-            ms=round(elapsed_ms),
-        )
-        return reply
+
+        last_error: ModelError | None = None
+        for attempt in range(1, self._attempts + 1):
+            started = time.perf_counter()
+            payload = self._post(body)
+            elapsed_ms = (time.perf_counter() - started) * 1000
+            try:
+                reply = _parse(_content_of(payload))
+            except ModelError as exc:
+                last_error = exc
+                if attempt < self._attempts:
+                    LOG.emit(
+                        "model",
+                        f"判定输出不可用，重试一次（{_diagnose(payload)}）",
+                        level="warn",
+                        attempt=attempt,
+                    )
+                    continue
+                raise ModelError(f"{exc}｜{_diagnose(payload)}") from exc
+
+            usage = _usage_of(payload)
+            LOG.emit(
+                "model",
+                f"模型回复 matched={reply.matched} 置信度 {reply.confidence:.2f} "
+                f"（{elapsed_ms:.0f} ms，{usage}）：{reply.description}",
+                matched=reply.matched,
+                confidence=round(reply.confidence, 2),
+                ms=round(elapsed_ms),
+            )
+            return reply
+
+        raise last_error or ModelError("模型判定失败")
 
     def complete(self, system: str, user: str) -> str:
         """文本补全（自然语言转规则）。这条链路要输出很长的中文 prompt，
@@ -209,3 +227,18 @@ def _usage_of(payload: dict[str, Any]) -> str:
     if isinstance(reasoning, int) and reasoning > 0:
         parts.append(f"推理={reasoning}")
     return "tokens(" + ",".join(parts) + ")"
+
+
+def _diagnose(payload: dict[str, Any]) -> str:
+    """输出不可用时给一句可诊断的话：是不是被截断了、token 花在哪。"""
+    choice = (payload.get("choices") or [{}])[0]
+    finish = choice.get("finish_reason") if isinstance(choice, dict) else None
+    message = choice.get("message") if isinstance(choice, dict) else None
+    content = message.get("content") if isinstance(message, dict) else None
+    length = len(content) if isinstance(content, str) else 0
+    parts = [f"finish={finish}", f"content_len={length}", _usage_of(payload)]
+    if finish == "length":
+        parts.append("输出被 max_tokens 截断，调大 model_max_tokens")
+    elif length == 0:
+        parts.append("模型返回空内容")
+    return "，".join(parts)
