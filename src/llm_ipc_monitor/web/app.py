@@ -540,23 +540,35 @@ def _config_view(config: MonitorConfig) -> dict[str, Any]:
 async def _mjpeg(hub: FrameHub) -> AsyncIterator[bytes]:
     loop = asyncio.get_running_loop()
     channel: asyncio.Queue[Frame] = asyncio.Queue(maxsize=2)
+    stop = threading.Event()
 
     def pump() -> None:
-        for frame in hub.subscribe():
-            if channel.full():
-                try:
-                    channel.get_nowait()
-                except asyncio.QueueEmpty:
-                    pass
-            loop.call_soon_threadsafe(channel.put_nowait, frame)
+        try:
+            for frame in hub.subscribe(stop):
+                if stop.is_set():
+                    return
+                if channel.full():
+                    try:
+                        channel.get_nowait()
+                    except asyncio.QueueEmpty:
+                        pass
+                loop.call_soon_threadsafe(channel.put_nowait, frame)
+        except RuntimeError:
+            # 浏览器断开后事件循环已关闭，属于正常退出路径
+            return
 
     threading.Thread(target=pump, name="mjpeg-pump", daemon=True).start()
-    while True:
-        frame = await channel.get()
-        yield (
-            b"--" + BOUNDARY.encode() + b"\r\n"
-            b"Content-Type: image/jpeg\r\n"
-            b"Content-Length: " + str(len(frame.data)).encode() + b"\r\n\r\n"
-            + frame.data
-            + b"\r\n"
-        )
+    try:
+        while True:
+            frame = await channel.get()
+            yield (
+                b"--" + BOUNDARY.encode() + b"\r\n"
+                b"Content-Type: image/jpeg\r\n"
+                b"Content-Length: " + str(len(frame.data)).encode() + b"\r\n\r\n"
+                + frame.data
+                + b"\r\n"
+            )
+    finally:
+        # 浏览器断开时停掉泵线程并从订阅者列表移除，否则每开一次页面
+        # 就漏一个线程和一个死订阅者。
+        stop.set()

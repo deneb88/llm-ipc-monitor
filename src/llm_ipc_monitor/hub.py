@@ -71,20 +71,29 @@ class FrameHub:
         if thread is not None:
             thread.join(timeout=5.0)
 
-    def subscribe(self) -> Iterator[Frame]:
-        """订阅帧流。调用时立即登记，不会因为启动顺序丢帧。"""
+    def subscribe(self, stop: threading.Event | None = None) -> Iterator[Frame]:
+        """订阅帧流。调用时立即登记，不会因为启动顺序丢帧。
+
+        ``stop`` 用于让订阅方主动结束：传进来的事件置位后，生成器会退出
+        并在 finally 里把自己从订阅者列表移除。浏览器断开 MJPEG 连接时
+        必须这么做，否则死订阅者会一直挂着收帧。
+        """
         channel: queue.Queue[Frame] = queue.Queue(maxsize=self._queue_size)
         with self._lock:
             self._subscribers.append(channel)
-        return self._consume(channel)
+        return self._consume(channel, stop)
 
     def frames(self) -> Iterator[Frame]:
         """让 FrameHub 本身满足 VideoSource 协议。"""
         return self.subscribe()
 
-    def _consume(self, channel: queue.Queue[Frame]) -> Iterator[Frame]:
+    def _consume(
+        self, channel: queue.Queue[Frame], stop: threading.Event | None = None
+    ) -> Iterator[Frame]:
         try:
             while not self._stop.is_set():
+                if stop is not None and stop.is_set():
+                    return
                 try:
                     yield channel.get(timeout=0.5)
                 except queue.Empty:
