@@ -534,6 +534,12 @@ def _config_view(config: MonitorConfig) -> dict[str, Any]:
         "model_endpoint_class": classify_endpoint(config.model_base_url or ""),
         "has_model_api_key": config.model_api_key is not None,
         "crop_before_send": config.crop_before_send,
+        "review_enabled": config.review_enabled,
+        "review_model_base_url": config.review_model_base_url,
+        "review_model_name": config.review_model_name,
+        "has_review_api_key": config.review_model_api_key is not None,
+        "review_min_confidence": config.review_min_confidence,
+        "review_on_failure": config.review_on_failure,
     }
 
 
