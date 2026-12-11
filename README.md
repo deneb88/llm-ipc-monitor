@@ -68,7 +68,9 @@ uv run python -m llm_ipc_monitor.demo    # 全假实现跑通一次完整链路
 ## 配置
 
 所有内网特定信息都是配置项，代码与默认值里不出现任何指向特定环境的值。
-完整清单见 [config.example.toml](config.example.toml)。
+
+**逐项说明见 [docs/USAGE.md](docs/USAGE.md)**（安装、每个配置项的含义与默认值、三种启动方式、
+界面操作、双模型复核、故障排查）。完整模板见 [config.example.toml](config.example.toml)。
 
 | 配置 | 说明 |
 |---|---|
