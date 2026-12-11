@@ -23,7 +23,8 @@ from llm_ipc_monitor.adapters import (
 from llm_ipc_monitor.adapters.detector import YoloWorldDetector
 from llm_ipc_monitor.adapters.rtsp import RtspVideoSource
 from llm_ipc_monitor.cameras import Camera, CameraStore
-from llm_ipc_monitor.config import ConfigError, MonitorConfig, load_config
+from llm_ipc_monitor.config import ConfigError, MonitorConfig
+from llm_ipc_monitor.config_store import load_effective
 from llm_ipc_monitor.domain import Detection
 from llm_ipc_monitor.hub import FrameHub, NullVideoSource
 from llm_ipc_monitor.nl import RuleDrafter
@@ -121,7 +122,11 @@ def build_runtime(config: MonitorConfig) -> Runtime:
     storage = FileStorage(config.storage_path, config.retention_days)
 
     def drafter(kind: str) -> RuleDrafter:
-        return RuleDrafter(_model_client(config), kind=kind)  # type: ignore[arg-type]
+        return RuleDrafter(
+            _model_client(config),
+            kind=kind,  # type: ignore[arg-type]
+            default_cooldown_seconds=config.cooldown_seconds,
+        )
 
     def session_factory(
         rule: Rule,
@@ -141,6 +146,7 @@ def build_runtime(config: MonitorConfig) -> Runtime:
             duration_seconds=duration_seconds,
             started_at=time.time(),
             reappear_seconds=config.reappear_seconds,
+            poll_interval_seconds=config.poll_interval_seconds,
             fault_notify_kinds=config.fault_notify_kinds,
             templates=config.notify_templates(),
             reviewer=_reviewer(config),
@@ -176,10 +182,12 @@ def main() -> int:
 
     path = Path(os.environ.get(CONFIG_ENV, DEFAULT_CONFIG_NAME))
     try:
-        runtime = build_runtime(load_config(path))
+        config = load_effective(path)
+        runtime = build_runtime(config)
     except ConfigError as exc:
         print(f"配置错误：{exc}", file=sys.stderr)
         return 1
+    runtime.config_path = path
 
     runtime.hub.start()
     host = os.environ.get("LLM_IPC_MONITOR_HOST", "127.0.0.1")

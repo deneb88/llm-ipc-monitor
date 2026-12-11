@@ -142,6 +142,7 @@
   <aside>
     <section>
       <h1>llm-ipc-monitor</h1>
+      <div class="muted" style="margin-bottom:8px"><a href="/settings" style="color:#93c5fd">高级设置 →</a></div>
       <h2>监测状态</h2>
       <div id="status" class="muted" aria-live="polite">加载中…</div>
       <div id="stale" class="warn" style="display:none">规则长期 0 命中，可能已失效。</div>
@@ -380,6 +381,7 @@ video.addEventListener('error', () => {
 async function refreshStatus() {
   try {
     const data = await api('/api/status');
+    applyDefaultDuration(data.default_duration_seconds);
     document.getElementById('offline').classList.toggle('show', !data.video_online);
     const hits = data.hits;
     document.getElementById('status').textContent = hits
@@ -407,6 +409,24 @@ async function refreshStatus() {
 }
 setInterval(refreshStatus, 2000);
 refreshStatus();
+
+/* 首次拿到服务端默认时长时，把滑块拨到最接近的一档；之后不再覆盖用户的选择 */
+let durationInitialized = false;
+function applyDefaultDuration(seconds) {
+  if (durationInitialized || typeof seconds !== 'number' || !(seconds > 0)) { return; }
+  durationInitialized = true;
+  let best = -1;
+  let bestDelta = Infinity;
+  DURATIONS.forEach((value, index) => {
+    if (value === null) { return; }
+    const delta = Math.abs(value - seconds);
+    if (delta < bestDelta) { bestDelta = delta; best = index; }
+  });
+  if (best >= 0) {
+    durationInput.value = String(best);
+    renderDuration();
+  }
+}
 
 const CLASS_LABEL = { intranet: '内网地址', extranet: '外网地址', unknown: '无法判断' };
 function renderEndpoint(klass) {

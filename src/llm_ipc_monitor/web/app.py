@@ -22,7 +22,15 @@ from llm_ipc_monitor.adapters import VideoSource
 from llm_ipc_monitor.adapters.storage import FileStorage
 from llm_ipc_monitor.adapters.model import ModelError
 from llm_ipc_monitor.cameras import Camera, CameraStore, mask_url
-from llm_ipc_monitor.config import MonitorConfig
+from llm_ipc_monitor.config import ConfigError, MonitorConfig
+from llm_ipc_monitor.config_store import (
+    delete_overrides,
+    load_effective,
+    overlay_path_for,
+    read_overrides,
+    values_equal,
+    write_overrides,
+)
 from llm_ipc_monitor.domain import Detection, Frame
 from llm_ipc_monitor.hub import FrameHub, NullVideoSource
 from llm_ipc_monitor.logbus import LOG
@@ -31,6 +39,12 @@ from llm_ipc_monitor.nl import Draft, RuleDrafter
 from llm_ipc_monitor.rules import Rule
 from llm_ipc_monitor.runner import SessionRunner
 from llm_ipc_monitor.session import MonitorSession
+from llm_ipc_monitor.settings_meta import (
+    META,
+    SECRET_FIELDS,
+    field_specs,
+    missing_fields,
+)
 from llm_ipc_monitor.tasks import Task, TaskState, TaskStore
 
 __all__ = ["Runtime", "create_app"]
@@ -44,6 +58,7 @@ class Runtime:
     config: MonitorConfig
     hub: FrameHub
     store: TaskStore
+    config_path: Path | None = None
     drafter: Callable[[str], RuleDrafter] | None = None
     session_factory: Callable[[Rule, float | None, Callable[[Sequence[Detection]], None]],
                                    MonitorSession] | None = None
@@ -170,6 +185,12 @@ class ConfigUpdate(BaseModel):
     crop_before_send: bool | None = None
 
 
+class SettingsUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    values: dict[str, Any]
+
+
 class TaskRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -204,6 +225,101 @@ def create_app(runtime: Runtime) -> FastAPI:
     def index() -> FileResponse:
         return FileResponse(STATIC_DIR / "index.html")
 
+    @app.get("/settings")
+    def settings_page() -> FileResponse:
+        return FileResponse(STATIC_DIR / "settings.html")
+
+    @app.get("/api/settings")
+    def read_settings() -> dict[str, Any]:
+        base = runtime.config_path
+        if base is None:
+            return _settings_view(runtime.config, None, {})
+        try:
+            effective = load_effective(base)
+            overlay = read_overrides(base)
+        except ConfigError as exc:
+            raise HTTPException(status_code=500, detail=str(exc)) from exc
+        return _settings_view(effective, base, overlay)
+
+    @app.post("/api/settings")
+    def update_settings(update: SettingsUpdate) -> dict[str, Any]:
+        """整表提交：页面把全部非密钥字段发回来，这里和磁盘上的生效配置合并。
+
+        密钥字段留空表示不修改（接口从不回显），填了才替换。
+        改动写入 config.overrides.toml，重启服务后生效。
+        """
+        base = runtime.config_path
+        if base is None:
+            raise HTTPException(
+                status_code=409, detail="本次启动没有配置文件路径，无法写回设置"
+            )
+        try:
+            current = load_effective(base)
+        except ConfigError as exc:
+            raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+        unknown = set(update.values) - set(MonitorConfig.model_fields)
+        if unknown:
+            raise HTTPException(
+                status_code=400, detail=f"未知配置项：{sorted(unknown)}"
+            )
+
+        merged = current.model_dump()
+        for name, value in update.values.items():
+            if name in SECRET_FIELDS:
+                if value is None or (isinstance(value, str) and not value.strip()):
+                    continue
+                if not isinstance(value, str):
+                    raise HTTPException(
+                        status_code=400, detail=f"{name} 必须是字符串"
+                    )
+                merged[name] = value.strip()
+            else:
+                merged[name] = value
+
+        try:
+            candidate = MonitorConfig(**merged)
+        except ValidationError as exc:
+            raise HTTPException(
+                status_code=400, detail=_validation_message(exc)
+            ) from exc
+
+        changed = [
+            name
+            for name in MonitorConfig.model_fields
+            if not values_equal(getattr(candidate, name), getattr(current, name))
+        ]
+        if changed:
+            try:
+                write_overrides(base, candidate.model_dump())
+            except (ConfigError, OSError) as exc:
+                raise HTTPException(
+                    status_code=500, detail=f"写入覆盖配置失败：{exc}"
+                ) from exc
+
+        view = _settings_view(candidate, base, read_overrides(base))
+        view["changed"] = changed
+        view["restart_required"] = bool(changed)
+        return view
+
+    @app.delete("/api/settings/overrides")
+    def reset_settings() -> dict[str, Any]:
+        base = runtime.config_path
+        if base is None:
+            raise HTTPException(
+                status_code=409, detail="本次启动没有配置文件路径，无法重置设置"
+            )
+        try:
+            deleted = delete_overrides(base)
+            effective = load_effective(base)
+        except (ConfigError, OSError) as exc:
+            raise HTTPException(status_code=500, detail=str(exc)) from exc
+        view = _settings_view(effective, base, {})
+        view["deleted"] = deleted
+        view["changed"] = []
+        view["restart_required"] = deleted
+        return view
+
     @app.get("/api/status")
     def status() -> dict[str, Any]:
         session = runtime.runner.session if runtime.runner is not None else None
@@ -214,6 +330,7 @@ def create_app(runtime: Runtime) -> FastAPI:
             "video_online": runtime.hub.is_online,
             "can_start": runtime.store.can_start(),
             "unrecovered": len(runtime.store.unrecovered()),
+            "default_duration_seconds": runtime.config.monitor_duration_seconds,
             "running": [task.id for task in running],
             "task": None
             if current is None
@@ -241,12 +358,27 @@ def create_app(runtime: Runtime) -> FastAPI:
 
     @app.post("/api/config")
     def update_config(update: ConfigUpdate) -> dict[str, Any]:
-        merged = runtime.config.model_dump()
+        # 主页面上的模型服务快捷面板：同样写回覆盖层，避免"保存了但重启就丢"。
+        base_config = runtime.config
+        if runtime.config_path is not None:
+            try:
+                base_config = load_effective(runtime.config_path)
+            except ConfigError as exc:
+                raise HTTPException(status_code=500, detail=str(exc)) from exc
+        merged = base_config.model_dump()
         merged.update(update.model_dump(exclude_none=True))
         try:
-            runtime.config = MonitorConfig(**merged)
+            new_config = MonitorConfig(**merged)
         except ValidationError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if runtime.config_path is not None:
+            try:
+                write_overrides(runtime.config_path, new_config.model_dump())
+            except (ConfigError, OSError) as exc:
+                raise HTTPException(
+                    status_code=500, detail=f"写入覆盖配置失败：{exc}"
+                ) from exc
+        runtime.config = new_config
         return _config_view(runtime.config)
 
     @app.post("/api/tasks")
@@ -271,15 +403,20 @@ def create_app(runtime: Runtime) -> FastAPI:
                 "reason": draft.rejection_reason,
                 "alternatives": draft.alternatives,
             }
+        duration = (
+            request.duration_seconds
+            if request.duration_seconds is not None
+            else runtime.config.monitor_duration_seconds
+        )
         task = Task(
             id=uuid4().hex,
             rule=draft.rule,
-            duration_seconds=request.duration_seconds,
+            duration_seconds=duration,
             started_at=time.time(),
             state=TaskState.RUNNING,
         )
         runtime.store.upsert(task)
-        runtime.start_session(draft.rule, request.duration_seconds)
+        runtime.start_session(draft.rule, duration)
         return {"created": True, "task_id": task.id, "name": draft.rule.name}
 
     @app.get("/api/tasks")
@@ -541,6 +678,35 @@ def _config_view(config: MonitorConfig) -> dict[str, Any]:
         "review_min_confidence": config.review_min_confidence,
         "review_on_failure": config.review_on_failure,
     }
+
+
+def _settings_view(
+    config: MonitorConfig, base: Path | None, overlay: dict[str, Any]
+) -> dict[str, Any]:
+    uncovered = missing_fields()
+    if uncovered:
+        raise HTTPException(
+            status_code=500, detail=f"设置页缺少字段元数据：{sorted(uncovered)}"
+        )
+    overridden = set(overlay)
+    return {
+        "config_path": str(base) if base is not None else None,
+        "overlay_path": str(overlay_path_for(base)) if base is not None else None,
+        "overlay_exists": bool(overlay),
+        "overridden": sorted(overridden),
+        "fields": field_specs(config, overridden),
+    }
+
+
+def _validation_message(exc: ValidationError) -> str:
+    parts: list[str] = []
+    for error in exc.errors():
+        loc = [item for item in error.get("loc", ()) if isinstance(item, str)]
+        name = loc[0] if loc else "配置"
+        meta = META.get(name)
+        label = f"{meta.label}（{name}）" if meta is not None else name
+        parts.append(f"{label}：{error.get('msg', '取值非法')}")
+    return "；".join(parts)
 
 
 async def _mjpeg(hub: FrameHub) -> AsyncIterator[bytes]:

@@ -69,9 +69,15 @@ class Draft:
 
 
 class RuleDrafter:
-    def __init__(self, client: TextModelClient, kind: Literal["object", "situation"]) -> None:
+    def __init__(
+        self,
+        client: TextModelClient,
+        kind: Literal["object", "situation"],
+        default_cooldown_seconds: float = 300.0,
+    ) -> None:
         self._client = client
         self._kind = kind
+        self._default_cooldown = default_cooldown_seconds
 
     def draft(self, description: str) -> Draft:
         hint = OBJECT_HINT if self._kind == "object" else SITUATION_HINT
@@ -93,6 +99,9 @@ class RuleDrafter:
         rule_payload = payload.get("rule")
         if not isinstance(rule_payload, dict):
             raise ModelError("模型返回的 rule 不是对象")
+        # 模型没给冷却时用配置值兜底；给了则以模型为准（规则维度优先）。
+        rule_payload = dict(rule_payload)
+        rule_payload.setdefault("cooldown_seconds", self._default_cooldown)
         try:
             rule = Rule(kind=self._kind, **rule_payload)
         except (ValidationError, TypeError) as exc:

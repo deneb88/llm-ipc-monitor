@@ -32,6 +32,7 @@ class MonitorSession:
         duration_seconds: float | None = None,
         started_at: float = 0.0,
         reappear_seconds: float = 10.0,
+        poll_interval_seconds: float = 0.0,
         fault_notify_kinds: Sequence[str] | None = None,
         templates: NotifyTemplates | None = None,
         reviewer: ModelClient | None = None,
@@ -62,6 +63,8 @@ class MonitorSession:
         self._reviewer = reviewer
         self._review_min_confidence = review_min_confidence
         self._review_on_failure = review_on_failure
+        self._poll_interval = poll_interval_seconds
+        self._last_judge_at: float | None = None
         self._expired = False
         self._last_miss_log = float("-inf")
 
@@ -102,6 +105,15 @@ class MonitorSession:
                     self._box_sink(detections)
                 verdict = evaluate_object(self._rule, detections)
             else:
+                # 语义判断要调用视觉模型，代价远高于本地检测；按配置的轮询间隔
+                # 节流，而不是"模型多快回就问多快"。
+                if (
+                    self._poll_interval > 0
+                    and self._last_judge_at is not None
+                    and frame.timestamp - self._last_judge_at < self._poll_interval
+                ):
+                    return None
+                self._last_judge_at = frame.timestamp
                 reply = self._model.judge([frame], self._rule.prompt)
                 verdict = evaluate_situation(self._rule, reply)
         except ModelError as exc:

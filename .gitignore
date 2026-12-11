@@ -1,5 +1,6 @@
 # 真实配置与凭据
 config.toml
+config.overrides.toml
 cameras.toml
 .env
 .env.local

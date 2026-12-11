@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#14161a">
+<title>高级设置 · llm-ipc-monitor</title>
+<style>
+  html { color-scheme: dark; }
+  body { margin: 0; font-family: system-ui, "Microsoft YaHei", sans-serif; background: #14161a; color: #e6e8eb; }
+  button, select, input, textarea, a { touch-action: manipulation; }
+  .skip { position: absolute; left: -9999px; top: 0; z-index: 100; padding: 8px 14px; background: #3b82f6; color: #fff; }
+  .skip:focus { left: 8px; top: 8px; }
+  a { color: #93c5fd; }
+  header { position: sticky; top: 0; z-index: 20; background: rgba(20,22,26,.94); backdrop-filter: blur(6px);
+           border-bottom: 1px solid #262b33; padding: 14px 20px calc(14px + env(safe-area-inset-top)) 20px;
+           display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  h1 { margin: 0; font-size: 18px; font-weight: 600; }
+  header p { margin: 6px 0 0; font-size: 13px; color: #9aa4b2; max-width: 720px; line-height: 1.55; }
+  header p strong { color: #fbbf24; }
+  .back { font-size: 13px; text-decoration: none; padding: 6px 12px; border-radius: 4px; background: #262b33; white-space: nowrap; }
+  .back:hover { background: #333a45; }
+  main { max-width: 980px; margin: 0 auto; padding: 18px 20px 120px; }
+  .banner { margin: 0 0 16px; padding: 10px 14px; border-radius: 6px; font-size: 13px; line-height: 1.6; }
+  .banner.info { background: #17253b; border: 1px solid #1e40af; color: #bfdbfe; }
+  .banner.hidden { display: none; }
+  .banner code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12px; }
+  section.group { background: #1d2026; border-radius: 8px; padding: 6px 16px 14px; margin-bottom: 14px; }
+  section.group > h2 { margin: 14px 0 4px; font-size: 14px; color: #9aa4b2; font-weight: 600; }
+  .field { padding: 10px 0; border-bottom: 1px solid #262b33; }
+  .field:last-child { border-bottom: 0; }
+  .row { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+  .row label { font-size: 13px; color: #dfe3e9; cursor: pointer; }
+  .row code { font-size: 11px; color: #6b7280; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
+  .badge { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: #7c2d12; color: #fdba74; }
+  .badge[hidden] { display: none; }
+  .help { margin: 5px 0 0; font-size: 12px; color: #8b93a1; line-height: 1.55; }
+  input[type=text], input[type=url], input[type=password], input[type=number], select, textarea {
+    width: 100%; box-sizing: border-box; padding: 7px 9px; border-radius: 4px;
+    border: 1px solid #39404c; background: #12151a; color: #e6e8eb; font-size: 13px; }
+  input.mono, textarea.mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12px; }
+  textarea { resize: vertical; min-height: 90px; line-height: 1.5; }
+  input[type=checkbox] { width: 16px; height: 16px; accent-color: #3b82f6; vertical-align: -2px; }
+  input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible {
+    outline: 2px solid #93c5fd; outline-offset: 2px; }
+  #bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; align-items: center; gap: 12px;
+         padding: 12px 20px calc(12px + env(safe-area-inset-bottom)); background: rgba(15,17,22,.96);
+         border-top: 1px solid #2a2f38; backdrop-filter: blur(6px); }
+  #dirty { flex: 1; font-size: 13px; color: #8b93a1; }
+  #dirty.changed { color: #fbbf24; }
+  button { padding: 8px 16px; border: 0; border-radius: 4px; background: #3b82f6; color: #fff; font-size: 13px; cursor: pointer; }
+  button:hover:not(:disabled) { background: #60a5fa; }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button.ghost { background: #39404c; }
+  button.ghost:hover:not(:disabled) { background: #4b5563; }
+  button.ghost.armed { background: #b45309; }
+  button.ghost.armed:hover:not(:disabled) { background: #d97706; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  #toasts { position: fixed; right: 20px; bottom: 84px; display: flex; flex-direction: column; gap: 8px; z-index: 50; pointer-events: none; }
+  .toast { padding: 9px 14px; border-radius: 6px; font-size: 13px; max-width: 380px;
+           background: #1f2937; border: 1px solid #374151; color: #e6e8eb; box-shadow: 0 6px 20px rgba(0,0,0,.45); }
+  .toast.ok { border-color: #16a34a; color: #bbf7d0; }
+  .toast.err { border-color: #dc2626; color: #fecaca; }
+  .loading { color: #8b93a1; font-size: 13px; padding: 18px; }
+  @media (prefers-reduced-motion: reduce) {
+    button:active:not(:disabled) { transform: none; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#groups">跳到设置项</a>
+<header>
+  <div>
+    <h1>高级设置</h1>
+    <p>全部配置项。修改写入 <code>config.overrides.toml</code>，不覆盖你手写的 <code>config.toml</code>；
+       <strong>保存后需重启服务才生效</strong>。密钥框永远不回显，留空表示不修改。</p>
+  </div>
+  <a class="back" href="/">← 返回监测页</a>
+</header>
+
+<main>
+  <div id="banner" class="banner info hidden"></div>
+  <div id="groups"><div class="loading">加载中…</div></div>
+</main>
+
+<footer id="bar">
+  <span id="dirty">没有改动</span>
+  <button id="reset" class="ghost" type="button">撤销所有覆盖</button>
+  <button id="save" type="button" disabled>保存</button>
+</footer>
+
+<div id="toasts" aria-live="polite"></div>
+
+<script>
+const OPTION_LABELS = {'': '（不发送）'};
+let specs = [];
+let dirty = false;
+
+const toasts = document.getElementById('toasts');
+function toast(message, kind) {
+  const node = document.createElement('div');
+  node.className = 'toast ' + (kind || '');
+  node.textContent = message;
+  toasts.appendChild(node);
+  setTimeout(() => node.remove(), kind === 'err' ? 6000 : 3500);
+}
+
+async function api(path, options) {
+  const response = await fetch(path, options);
+  let payload = null;
+  try { payload = await response.json(); } catch (_) { /* 非 JSON 响应 */ }
+  if (!response.ok) {
+    const detail = payload && payload.detail ? payload.detail : ('HTTP ' + response.status);
+    throw new Error(detail);
+  }
+  return payload;
+}
+
+function setDirty(value) {
+  dirty = value;
+  const node = document.getElementById('dirty');
+  node.textContent = value ? '有未保存的改动' : '没有改动';
+  node.classList.toggle('changed', value);
+  document.getElementById('save').disabled = !value;
+}
+
+function makeInput(spec) {
+  let el;
+  if (spec.kind === 'bool') {
+    el = document.createElement('input');
+    el.type = 'checkbox';
+    el.checked = Boolean(spec.value);
+  } else if (spec.kind === 'int' || spec.kind === 'float') {
+    el = document.createElement('input');
+    el.type = 'number';
+    el.inputMode = 'decimal';
+    /* 浮点字段用 step="any"：min 与固定 step 组合会把 300/3600 这类合法值
+       判成步长不对（HTML 约束），而门槛由服务端校验兜底。 */
+    el.step = spec.kind === 'float' ? 'any'
+      : (spec.step !== null && spec.step !== undefined ? String(spec.step) : '1');
+    if (spec.min !== null && spec.min !== undefined) { el.min = String(spec.min); }
+    if (spec.max !== null && spec.max !== undefined) { el.max = String(spec.max); }
+    el.value = spec.value === null || spec.value === undefined ? '' : String(spec.value);
+  } else if (spec.kind === 'secret') {
+    el = document.createElement('input');
+    el.type = 'password';
+    el.autocomplete = 'new-password';
+    el.spellcheck = false;
+    el.placeholder = spec.is_set ? '已设置（留空表示不修改）' : '未设置（填写后保存）';
+  } else if (spec.options && spec.options.length) {
+    el = document.createElement('select');
+    for (const option of spec.options) {
+      const item = document.createElement('option');
+      item.value = option;
+      item.textContent = OPTION_LABELS[option] !== undefined ? OPTION_LABELS[option] : option;
+      el.appendChild(item);
+    }
+    el.value = spec.value === null || spec.value === undefined ? '' : String(spec.value);
+  } else if (spec.multiline) {
+    el = document.createElement('textarea');
+    el.rows = 6;
+    el.spellcheck = false;
+    el.value = spec.value === null || spec.value === undefined ? '' : String(spec.value);
+  } else {
+    el = document.createElement('input');
+    el.type = 'text';
+    el.spellcheck = false;
+    el.value = spec.value === null || spec.value === undefined ? '' : String(spec.value);
+  }
+  el.id = 'f-' + spec.name;
+  el.name = spec.name;
+  if (spec.kind === 'list') {
+    el.value = Array.isArray(spec.value) ? spec.value.join(', ') : '';
+  }
+  if (spec.kind === 'path') { el.classList.add('mono'); }
+  el.addEventListener('input', () => setDirty(true));
+  el.addEventListener('change', () => setDirty(true));
+  return el;
+}
+
+function render(view) {
+  specs = view.fields;
+  const container = document.getElementById('groups');
+  container.innerHTML = '';
+
+  const groups = [];
+  for (const spec of specs) {
+    if (!groups.includes(spec.group)) { groups.push(spec.group); }
+  }
+  for (const group of groups) {
+    const section = document.createElement('section');
+    section.className = 'group';
+    const title = document.createElement('h2');
+    title.textContent = group;
+    section.appendChild(title);
+
+    for (const spec of specs.filter((item) => item.group === group)) {
+      const field = document.createElement('div');
+      field.className = 'field';
+
+      const row = document.createElement('div');
+      row.className = 'row';
+      const label = document.createElement('label');
+      label.htmlFor = 'f-' + spec.name;
+      label.textContent = spec.label;
+      row.appendChild(label);
+      const key = document.createElement('code');
+      key.textContent = spec.name;
+      row.appendChild(key);
+      if (spec.overridden) {
+        const badge = document.createElement('span');
+        badge.className = 'badge';
+        badge.textContent = '已覆盖';
+        badge.title = '当前值来自 config.overrides.toml';
+        row.appendChild(badge);
+      }
+      field.appendChild(row);
+      field.appendChild(makeInput(spec));
+      if (spec.help) {
+        const help = document.createElement('p');
+        help.className = 'help';
+        help.id = 'h-' + spec.name;
+        help.textContent = spec.help;
+        field.appendChild(help);
+      }
+      section.appendChild(field);
+    }
+    container.appendChild(section);
+  }
+
+  const banner = document.getElementById('banner');
+  if (view.overlay_exists) {
+    banner.classList.remove('hidden');
+    banner.innerHTML = '';
+    const text = document.createElement('div');
+    text.textContent = '当前有覆盖层生效：' + view.overlay_path;
+    banner.appendChild(text);
+    const note = document.createElement('div');
+    note.textContent = '页面上的“撤销所有覆盖”会删除它，全部回落到 config.toml。';
+    banner.appendChild(note);
+  } else {
+    banner.classList.add('hidden');
+  }
+  setDirty(false);
+}
+
+function collect() {
+  const values = {};
+  for (const spec of specs) {
+    const el = document.getElementById('f-' + spec.name);
+    if (!el) { continue; }
+    if (spec.kind === 'bool') {
+      values[spec.name] = el.checked;
+    } else if (spec.kind === 'int' || spec.kind === 'float') {
+      const raw = el.value.trim();
+      values[spec.name] = raw === '' ? null : Number(raw);
+    } else if (spec.kind === 'secret') {
+      const raw = el.value.trim();
+      if (raw !== '') { values[spec.name] = raw; }
+    } else if (spec.kind === 'list') {
+      values[spec.name] = el.value.split(',').map((item) => item.trim()).filter(Boolean);
+    } else {
+      values[spec.name] = el.value;
+    }
+  }
+  return values;
+}
+
+async function load() {
+  try {
+    render(await api('/api/settings'));
+  } catch (error) {
+    document.getElementById('groups').innerHTML =
+      '<div class="loading">加载失败：' + error.message + '</div>';
+    toast('加载设置失败：' + error.message, 'err');
+  }
+}
+load();
+
+document.getElementById('save').addEventListener('click', async () => {
+  const button = document.getElementById('save');
+  button.disabled = true;
+  try {
+    const view = await api('/api/settings', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({values: collect()}),
+    });
+    render(view);
+    if (view.changed && view.changed.length) {
+      toast('已保存 ' + view.changed.length + ' 项，重启服务后生效', 'ok');
+    } else {
+      toast('没有实际改动', 'ok');
+    }
+  } catch (error) {
+    toast('保存失败：' + error.message, 'err');
+    setDirty(true);
+  }
+});
+
+const resetButton = document.getElementById('reset');
+resetButton.addEventListener('click', async () => {
+  if (resetButton.dataset.armed !== '1') {
+    resetButton.dataset.armed = '1';
+    resetButton.classList.add('armed');
+    resetButton.textContent = '确认撤销？';
+    setTimeout(() => {
+      if (resetButton.dataset.armed === '1') {
+        resetButton.dataset.armed = '';
+        resetButton.classList.remove('armed');
+        resetButton.textContent = '撤销所有覆盖';
+      }
+    }, 4000);
+    return;
+  }
+  resetButton.dataset.armed = '';
+  resetButton.classList.remove('armed');
+  resetButton.textContent = '撤销所有覆盖';
+  try {
+    const view = await api('/api/settings/overrides', {method: 'DELETE'});
+    render(view);
+    toast(view.deleted ? '覆盖已删除，重启后回到 config.toml 的取值' : '本来就没有覆盖', 'ok');
+  } catch (error) {
+    toast('撤销失败：' + error.message, 'err');
+  }
+});
+
+window.addEventListener('beforeunload', (event) => {
+  if (dirty) {
+    event.preventDefault();
+    event.returnValue = '';
+  }
+});
+</script>
+</body>
+</html>

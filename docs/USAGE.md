@@ -72,12 +72,16 @@ uv run python -m llm_ipc_monitor.serve
 > **没有默认值的项**：缺失时启动会明确报错并点名字段，不会静默回落。
 > **有默认值的项**：不写就用默认值。
 
+除直接编辑 `config.toml` 外，也可以在 Web 的「高级设置」页（`/settings`）里改全部项：
+页面写入同级的 `config.overrides.toml`，只记录与基准不同的项，加载时覆盖层优先。
+详见 [5.5 高级设置页](#55-高级设置页)。
+
 ### 3.1 监测行为
 
 | 配置 | 默认 | 说明 |
 |---|---|---|
 | `poll_interval_seconds` | `10.0` | 语义判断分支的轮询间隔。**这是成本主开关**：10 秒 ≈ 8640 次/天 |
-| `cooldown_seconds` | `300.0` | 同一目标在冷却期内不重复产生事件 |
+| `cooldown_seconds` | `300.0` | 同一目标在冷却期内不重复产生事件；模型在规则里给了冷却时以规则为准，此项兜底 |
 | `reappear_seconds` | `10.0` | 目标消失多久后再出现才算「新事件」 |
 | `monitor_duration_seconds` | `3600.0` | 单次监测默认时长；界面上有滑块可临时调整 |
 | `retention_days` | `30` | 事件与截图保留天数，超期自动删除 |
@@ -301,6 +305,28 @@ uv run python -m llm_ipc_monitor.demo
 - 「下载」导出后端保留的全量日志（最近 500 条）
 - 事件流每 5 秒刷新，缩略图来自本地事件目录
 
+### 5.5 高级设置页
+
+右上角「高级设置 →」进入 `/settings`，覆盖 `config.toml` 里的全部配置项，按八组排列：
+监测行为、主模型、二次复核、通知、通知文案、图床、检测器与视频、存储与页面。
+
+写回规则：
+
+- 修改写入与 `config.toml` 同级的 **`config.overrides.toml`**，只记录与基准不同的项；
+  手写的 `config.toml`（含注释与顺序）永远不被改动。
+- 把某项改回 `config.toml` 里的值 = 撤销该项覆盖；某文件为空时自动删除覆盖文件。
+- 「撤销所有覆盖」直接删除 `config.overrides.toml`，全部回落到基准配置。
+- `config.overrides.toml` 已被 `.gitignore` 忽略，里面可能有你通过页面改写的新密钥，**不要提交**。
+
+密钥显示规则：`model_api_key`、`review_model_api_key`、`notifier_sendkey`、`oss_access_key_id`、
+`oss_access_key_secret`、`image_host_token`、`camera_url` 从不回显，页面只显示「已设置」；
+输入框留空表示不修改，填了新值才替换。
+
+生效时机：**所有配置项都需要重启服务后生效**（适配器在启动时构建）。页面上保存后只做落盘，
+不会热重载。重启方式见第 4 节。
+
+页面之外仍可直接编辑 `config.toml` 或 `config.overrides.toml`；两者同时存在时覆盖层优先。
+
 ---
 
 ## 6. 日志怎么读
@@ -383,9 +409,13 @@ uv run python -m llm_ipc_monitor.demo
 | 方法 | 路径 | 用途 |
 |---|---|---|
 | GET | `/` | 单页界面 |
+| GET | `/settings` | 高级设置页 |
 | GET | `/video.mjpg` | MJPEG 实时画面 |
-| GET | `/api/status` | 摄像头在线、运行任务、命中统计 |
-| GET/POST | `/api/config` | 读取/更新模型服务与裁剪开关（密钥不回显） |
+| GET | `/api/status` | 摄像头在线、运行任务、命中统计、默认时长 |
+| GET/POST | `/api/config` | 读取/更新模型服务与裁剪开关（密钥不回显，写回覆盖层） |
+| GET | `/api/settings` | 全部配置项（元数据 + 生效值；密钥只报是否已设置） |
+| POST | `/api/settings` | 整表保存，写 `config.overrides.toml`，重启生效 |
+| DELETE | `/api/settings/overrides` | 删除覆盖层，回落到 `config.toml` |
 | GET | `/api/tasks` | 任务列表（含状态、类型标签） |
 | POST | `/api/tasks` | 自然语言创建任务 |
 | POST | `/api/tasks/{id}/stop` | 停止 |

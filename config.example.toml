@@ -1,5 +1,7 @@
 # llm-ipc-monitor 配置模板
 # 复制为 config.toml 后填写。config.toml 已被 .gitignore 忽略，不要提交。
+# 也可以在 Web 的「高级设置」页修改全部配置项：页面写入同级的
+# config.overrides.toml（同样被忽略），加载时覆盖层优先。
 
 # ── 通用项：可保持默认 ──────────────────────────────────────────
 poll_interval_seconds = 10.0      # 语义判断分支的轮询间隔（秒）
